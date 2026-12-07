@@ -1,0 +1,321 @@
+// Vercel Serverless Function — Save as api/cron.js in your lior-tray- GitHub repo
+// Triggered every 10-15 minutes for free by cron-job.org
+// Features:
+//  1. Warm "Good Morning" start-of-day push at wake-up time
+//  2. Exact-time push notifications for both Supplements AND Meals (synced from Supabase)
+//  3. Gentle 1st missed reminder (+25..55 min) for any unchecked pill or meal
+//  4. Clean consolidated follow-up reminder every 2 hours (10:00-21:30) for anything still missed today
+//  5. Quiet hours guard (no spam between 22:45 and 06:45 Israel time)
+//  6. ?test=1 sends an immediate live test push
+
+const DEFAULT_SUPPS = [
+  { id: 'supp_iron', shortName: 'ברזל ביסגליצינאט', dueTimeStr: '07:00', shortRule: 'על קיבה ריקה עם מים ולימון (שעתיים הפרדה מקפה/חלב)' },
+  { id: 'supp_b12', shortName: 'B12 + פולאט', dueTimeStr: '08:30', shortRule: 'עם ארוחת בוקר ללא חלב' },
+  { id: 'supp_probiotic', shortName: 'פרוביוטיקה בולארדי', dueTimeStr: '12:30', shortRule: 'עם מים בטמפרטורת החדר בלבד' },
+  { id: 'supp_d3', shortName: 'ויטמין D3 & K2', dueTimeStr: '14:00', shortRule: 'עם ארוחה שומנית (שמן זית, אבוקדו או טחינה)' },
+  { id: 'supp_zinc', shortName: 'אבץ פיקולינאט', dueTimeStr: '20:00', shortRule: 'עם ארוחת ערב קלה' },
+  { id: 'supp_magnesium', shortName: 'מגנזיום גליצינאט', dueTimeStr: '22:00', shortRule: 'שעה לפני השינה לשינה עמוקה' }
+];
+
+const DEFAULT_MEALS = [
+  { slotKey: 'st_breakfast', name: 'ארוחת בוקר', defaultTime: '08:30', tip: 'פחמימה מורכבת וביצה/טוסט לשמירה על סוכר יציב' },
+  { slotKey: 'st_snack', name: 'ארוחת ביניים', defaultTime: '12:30', tip: 'פרי + שקדים למניעת נפילת סוכר' },
+  { slotKey: 'st_lunch', name: 'ארוחת צהריים', defaultTime: '14:00', tip: 'ארוחה מאוזנת עם שומן בריא לספיגת D3' },
+  { slotKey: 'st_dinner', name: 'ארוחת ערב', defaultTime: '20:00', tip: 'ארוחה קלה לפני האבץ למניעת בחילה' }
+];
+
+function getIsraelNow() {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jerusalem',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).formatToParts(now);
+
+  const map = {};
+  for (const p of parts) map[p.type] = p.value;
+
+  const weekdayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const hour = parseInt(map.hour, 10) % 24;
+  const minute = parseInt(map.minute, 10);
+
+  return {
+    dateKey: `${map.year}-${map.month}-${map.day}`,
+    dayIndex: weekdayMap[map.weekday] !== undefined ? weekdayMap[map.weekday] : now.getDay(),
+    hour,
+    minute,
+    totalMinutes: hour * 60 + minute,
+    timeStr: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+  };
+}
+
+function parseMinutes(tStr) {
+  const [h, m] = String(tStr || '08:00').split(':').map(n => parseInt(n, 10));
+  return (isNaN(h) ? 8 : h) * 60 + (isNaN(m) ? 0 : m);
+}
+
+function formatMinutes(mins) {
+  const m = ((mins % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+async function sendOneSignalPush({ appId, restKey, title, body }) {
+  const res = await fetch('https://api.onesignal.com/notifications', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Key ${restKey}`
+    },
+    body: JSON.stringify({
+      app_id: appId,
+      included_segments: ['Total Subscriptions'],
+      headings: { he: title, en: title },
+      contents: { he: body, en: body },
+      url: 'https://lior-tray.vercel.app'
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
+module.exports = async function handler(req, res) {
+  const rawSupaUrl = (process.env.SUPABASE_URL || '').trim();
+  let supabaseUrl = rawSupaUrl.replace(/\/+$/, '');
+  try { supabaseUrl = new URL(rawSupaUrl).origin; } catch (e) {}
+
+  const supabaseKey = (process.env.SUPABASE_ANON_KEY || '').trim();
+  const appId = (process.env.ONESIGNAL_APP_ID || '193f21fd-5c25-4ab8-935a-a984ecc03539').trim();
+  const restKey = (process.env.ONESIGNAL_REST_API_KEY || '').trim();
+
+  if (!restKey) {
+    return res.status(503).json({
+      ok: false,
+      error: 'Missing ONESIGNAL_REST_API_KEY in Vercel Environment Variables.'
+    });
+  }
+
+  // Instant test mode: /api/cron?test=1
+  if (req.query && req.query.test === '1') {
+    const testRes = await sendOneSignalPush({
+      appId,
+      restKey,
+      title: 'LIOR TRAY — בדיקת התראה ✓',
+      body: 'התראות הפוש מחוברות ועובדות בזמן אמת!'
+    });
+    return res.status(testRes.ok ? 200 : testRes.status).json({ ok: testRes.ok, test: true, onesignal: testRes.data });
+  }
+
+  if (!supabaseUrl || !supabaseKey) {
+    return res.status(503).json({ ok: false, error: 'Missing Supabase credentials.' });
+  }
+
+  const headers = {
+    apikey: supabaseKey,
+    Authorization: `Bearer ${supabaseKey}`,
+    'Content-Type': 'application/json'
+  };
+
+  try {
+    const r = await fetch(
+      `${supabaseUrl}/rest/v1/lior_tray_state?id=in.(lior_main,lior_push_log)&select=id,payload`,
+      { method: 'GET', headers }
+    );
+    const rows = await r.json().catch(() => []);
+    if (!r.ok) {
+      return res.status(r.status).json({ ok: false, error: rows });
+    }
+
+    const mainRow = (rows || []).find(x => x.id === 'lior_main');
+    const logRow = (rows || []).find(x => x.id === 'lior_push_log');
+
+    let state = {};
+    let supps = DEFAULT_SUPPS;
+    if (mainRow && mainRow.payload) {
+      try {
+        if (mainRow.payload.mainStateRaw) state = JSON.parse(mainRow.payload.mainStateRaw);
+      } catch (e) {}
+      try {
+        if (mainRow.payload.customSuppsRaw) {
+          const parsedSupps = JSON.parse(mainRow.payload.customSuppsRaw);
+          if (Array.isArray(parsedSupps) && parsedSupps.length > 0) supps = parsedSupps;
+        }
+      } catch (e) {}
+    }
+
+    const il = getIsraelNow();
+    // Quiet hours guard: 22:45 to 06:40 Israel time (never wake Lior up at night)
+    if (il.totalMinutes < 6 * 60 + 40 || il.totalMinutes > 22 * 60 + 45) {
+      return res.status(200).json({ ok: true, israelTime: il.timeStr, quietHours: true, sentCount: 0 });
+    }
+
+    let sentLog = (logRow && logRow.payload && logRow.payload.dateKey === il.dateKey)
+      ? logRow.payload
+      : { dateKey: il.dateKey, sent: {}, lastSummaryMin: -999 };
+
+    if (!sentLog.sent) sentLog.sent = {};
+    if (typeof sentLog.lastSummaryMin !== 'number') sentLog.lastSummaryMin = -999;
+
+    const dayObj = (state.days && state.days[il.dayIndex]) ? state.days[il.dayIndex] : {};
+    const checkedSupps = dayObj.checkedSupplements || {};
+    const checkedMeals = dayObj.checkedMeals || {};
+    const customSched = state.customSchedule || {};
+    const shiftMinutes = dayObj.irregularMode === 'late' ? 120 : 0;
+    const graceMinutes = Math.max(20, parseInt(state.missedGraceMinutes, 10) || 25);
+
+    const sentNow = [];
+
+    // -----------------------------------------------------------------------
+    // 1. GOOD MORNING MESSAGE (once per day around wake-up time)
+    // -----------------------------------------------------------------------
+    const wakeMins = parseMinutes(customSched.st_iron || '07:00') + shiftMinutes;
+    const morningDiff = il.totalMinutes - wakeMins;
+    if (morningDiff >= -15 && morningDiff <= 45 && !sentLog.sent.good_morning) {
+      const gmRes = await sendOneSignalPush({
+        appId,
+        restKey,
+        title: 'בוקר טוב ליאורי ☀️ יום מקסים ובריא!',
+        body: 'מתחילים יום חדש ומאוזן. שיהיה לך יום מעולה — כל הפרוטוקול מחכה לך באפליקציה.'
+      });
+      if (gmRes.ok) {
+        sentLog.sent.good_morning = il.timeStr;
+        sentNow.push({ type: 'morning', time: il.timeStr });
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. SUPPLEMENTS: EXACT-TIME & 1ST MISSED REMINDERS
+    // -----------------------------------------------------------------------
+    const overduePendingItems = [];
+
+    for (const s of supps) {
+      if (checkedSupps[s.id]) continue;
+
+      const targetMins = parseMinutes(s.dueTimeStr) + shiftMinutes;
+      const targetStr = formatMinutes(targetMins);
+      const diff = il.totalMinutes - targetMins;
+      const dueKey = `due_${s.id}`;
+      const missedKey = `missed_${s.id}`;
+
+      if (diff >= -2 && diff <= 14 && !sentLog.sent[dueKey]) {
+        const pushRes = await sendOneSignalPush({
+          appId,
+          restKey,
+          title: `השעה ${targetStr} — זמן ל${s.shortName}`,
+          body: `היי ליאורי, הגיע הזמן לקחת ${s.shortName}${s.shortRule ? ' • ' + s.shortRule : ''}`
+        });
+        if (pushRes.ok) {
+          sentLog.sent[dueKey] = il.timeStr;
+          sentNow.push({ type: 'supp_due', id: s.id, time: targetStr });
+        }
+      } else if (diff >= graceMinutes && diff <= graceMinutes + 30 && !sentLog.sent[missedKey]) {
+        const pushRes = await sendOneSignalPush({
+          appId,
+          restKey,
+          title: `תזכורת עדינה: ${s.shortName} (${targetStr})`,
+          body: `היי ליאורי, נראה שעדיין לא סומן ${s.shortName} של ${targetStr} — כדאי לקחת ולסמן עכשיו.`
+        });
+        if (pushRes.ok) {
+          sentLog.sent[missedKey] = il.timeStr;
+          sentNow.push({ type: 'supp_missed', id: s.id, time: targetStr });
+        }
+      }
+
+      if (diff >= 55) {
+        overduePendingItems.push(`${s.shortName} (${targetStr})`);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. MEALS: EXACT-TIME & 1ST MISSED REMINDERS (BLOOD SUGAR PROTECTION)
+    // -----------------------------------------------------------------------
+    for (const m of DEFAULT_MEALS) {
+      if (checkedMeals[m.slotKey]) continue;
+
+      const baseTime = customSched[m.slotKey] || m.defaultTime;
+      const targetMins = parseMinutes(baseTime) + shiftMinutes;
+      const targetStr = formatMinutes(targetMins);
+      const diff = il.totalMinutes - targetMins;
+      const dueKey = `meal_due_${m.slotKey}`;
+      const missedKey = `meal_missed_${m.slotKey}`;
+
+      if (diff >= -2 && diff <= 14 && !sentLog.sent[dueKey]) {
+        const pushRes = await sendOneSignalPush({
+          appId,
+          restKey,
+          title: `השעה ${targetStr} — זמן ל${m.name}`,
+          body: `היי ליאורי, הגיע זמן ${m.name} • ${m.tip}.`
+        });
+        if (pushRes.ok) {
+          sentLog.sent[dueKey] = il.timeStr;
+          sentNow.push({ type: 'meal_due', id: m.slotKey, time: targetStr });
+        }
+      } else if (diff >= graceMinutes + 5 && diff <= graceMinutes + 35 && !sentLog.sent[missedKey]) {
+        const pushRes = await sendOneSignalPush({
+          appId,
+          restKey,
+          title: `לא לשכוח לאכול: ${m.name} (${targetStr})`,
+          body: `היי ליאורי, עדיין לא סומנה ${m.name} — חשוב לא לדלג כדי לשמור על הסוכר והאנרגיה יציבים.`
+        });
+        if (pushRes.ok) {
+          sentLog.sent[missedKey] = il.timeStr;
+          sentNow.push({ type: 'meal_missed', id: m.slotKey, time: targetStr });
+        }
+      }
+
+      if (diff >= 65) {
+        overduePendingItems.push(`${m.name} (${targetStr})`);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. CONSOLIDATED FOLLOW-UP REMINDER EVERY 2 HOURS (10:00 - 21:30)
+    //    Only if items are still unchecked AND no individual alert was just sent
+    // -----------------------------------------------------------------------
+    const inSummaryWindow = il.totalMinutes >= 10 * 60 && il.totalMinutes <= 21 * 60 + 30;
+    const hoursSinceLastSummary = (il.totalMinutes - sentLog.lastSummaryMin) >= 120;
+
+    if (overduePendingItems.length > 0 && inSummaryWindow && hoursSinceLastSummary && sentNow.length === 0) {
+      const listPreview = overduePendingItems.slice(0, 4).join(' • ');
+      const extraCount = overduePendingItems.length > 4 ? ` (+${overduePendingItems.length - 4} נוספים)` : '';
+      const sumRes = await sendOneSignalPush({
+        appId,
+        restKey,
+        title: `תזכורת מסודרת להיום (${overduePendingItems.length} ממתינים)`,
+        body: `היי ליאורי, עדיין מחכים להשלמה: ${listPreview}${extraCount}. כנסי לסמן ברגע שלוקחת.`
+      });
+      if (sumRes.ok) {
+        sentLog.lastSummaryMin = il.totalMinutes;
+        sentNow.push({ type: 'summary', count: overduePendingItems.length, time: il.timeStr });
+      }
+    }
+
+    // Persist deduplication log back to Supabase
+    if (sentNow.length > 0) {
+      await fetch(`${supabaseUrl}/rest/v1/lior_tray_state?on_conflict=id`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify([{
+          id: 'lior_push_log',
+          payload: sentLog,
+          updated_at: new Date().toISOString()
+        }])
+      });
+    }
+
+    return res.status(200).json({
+      ok: true,
+      israelTime: il.timeStr,
+      dayIndex: il.dayIndex,
+      overdueCount: overduePendingItems.length,
+      sentCount: sentNow.length,
+      sentNow
+    });
+  } catch (err) {
+    return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Cron error' });
+  }
+};
