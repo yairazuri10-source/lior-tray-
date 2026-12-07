@@ -2,11 +2,12 @@
 // Triggered every 10-15 minutes for free by cron-job.org
 // Features:
 //  1. Warm "Good Morning" start-of-day push at wake-up time
-//  2. Exact-time push notifications for both Supplements AND Meals (synced from Supabase)
-//  3. Gentle 1st missed reminder (+25..55 min) for any unchecked pill or meal
-//  4. Clean consolidated follow-up reminder every 2 hours (10:00-21:30) for anything still missed today
-//  5. Quiet hours guard (no spam between 22:45 and 06:45 Israel time)
-//  6. ?test=1 sends an immediate live test push
+//  2. Exact-time + 1st missed push notifications for Supplements AND Meals (synced from Supabase)
+//  3. Consolidated follow-up reminder every 2 hours (10:00-21:00) for anything still missed today
+//  4. Smart Afternoon Water Reminder (16:00) if under half daily water goal
+//  5. Low Bottle Inventory Alert (11:00) when any supplement has <= 7 pills left
+//  6. Warm Encouraging Evening Summary (21:30)
+//  7. Quiet hours guard (no notifications 22:45-06:40 Israel time) & ?test=1 live test
 
 const DEFAULT_SUPPS = [
   { id: 'supp_iron', shortName: 'ברזל ביסגליצינאט', dueTimeStr: '07:00', shortRule: 'על קיבה ריקה עם מים ולימון (שעתיים הפרדה מקפה/חלב)' },
@@ -148,7 +149,7 @@ module.exports = async function handler(req, res) {
     }
 
     const il = getIsraelNow();
-    // Quiet hours guard: 22:45 to 06:40 Israel time (never wake Lior up at night)
+    // Quiet hours guard: 22:45 to 06:40 Israel time
     if (il.totalMinutes < 6 * 60 + 40 || il.totalMinutes > 22 * 60 + 45) {
       return res.status(200).json({ ok: true, israelTime: il.timeStr, quietHours: true, sentCount: 0 });
     }
@@ -164,6 +165,9 @@ module.exports = async function handler(req, res) {
     const checkedSupps = dayObj.checkedSupplements || {};
     const checkedMeals = dayObj.checkedMeals || {};
     const customSched = state.customSchedule || {};
+    const inventory = state.pillInventory || {};
+    const waterCount = parseInt(dayObj.waterCount, 10) || 0;
+    const waterGoal = parseInt(state.waterGoal, 10) || 10;
     const shiftMinutes = dayObj.irregularMode === 'late' ? 120 : 0;
     const graceMinutes = Math.max(20, parseInt(state.missedGraceMinutes, 10) || 25);
 
@@ -231,7 +235,7 @@ module.exports = async function handler(req, res) {
     }
 
     // -----------------------------------------------------------------------
-    // 3. MEALS: EXACT-TIME & 1ST MISSED REMINDERS (BLOOD SUGAR PROTECTION)
+    // 3. MEALS: EXACT-TIME & 1ST MISSED REMINDERS
     // -----------------------------------------------------------------------
     for (const m of DEFAULT_MEALS) {
       if (checkedMeals[m.slotKey]) continue;
@@ -273,10 +277,48 @@ module.exports = async function handler(req, res) {
     }
 
     // -----------------------------------------------------------------------
-    // 4. CONSOLIDATED FOLLOW-UP REMINDER EVERY 2 HOURS (10:00 - 21:30)
-    //    Only if items are still unchecked AND no individual alert was just sent
+    // 4. LOW BOTTLE INVENTORY ALERT (11:00 - 11:45, once per day if <= 7 pills)
     // -----------------------------------------------------------------------
-    const inSummaryWindow = il.totalMinutes >= 10 * 60 && il.totalMinutes <= 21 * 60 + 30;
+    if (il.totalMinutes >= 11 * 60 && il.totalMinutes <= 11 * 60 + 45 && !sentLog.sent.low_inventory) {
+      const lowBottles = supps
+        .filter(s => typeof inventory[s.id] === 'number' && inventory[s.id] <= 7)
+        .map(s => `${s.shortName} (${inventory[s.id]})`);
+
+      if (lowBottles.length > 0) {
+        const invRes = await sendOneSignalPush({
+          appId,
+          restKey,
+          title: 'מלאי תוספים נמוך — כדאי להזמין מראש',
+          body: `נשארו מעט כדורים ב: ${lowBottles.join(' • ')} — שווה להזמין חדש לפני שנגמר.`
+        });
+        if (invRes.ok) {
+          sentLog.sent.low_inventory = il.timeStr;
+          sentNow.push({ type: 'low_inventory', items: lowBottles });
+        }
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. SMART AFTERNOON WATER REMINDER (16:00 - 16:45, if < half goal)
+    // -----------------------------------------------------------------------
+    const halfWater = Math.ceil(waterGoal / 2);
+    if (il.totalMinutes >= 16 * 60 && il.totalMinutes <= 16 * 60 + 45 && waterCount < halfWater && !sentLog.sent.water_afternoon) {
+      const wRes = await sendOneSignalPush({
+        appId,
+        restKey,
+        title: `תזכורת שתייה 💧 (${waterCount}/${waterGoal} כוסות)`,
+        body: 'היי ליאורי, שתי עכשיו כוס מים — שתייה טובה משפרת ספיגת ברזל ומונעת עייפות ומיגרנות.'
+      });
+      if (wRes.ok) {
+        sentLog.sent.water_afternoon = il.timeStr;
+        sentNow.push({ type: 'water', waterCount, waterGoal });
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. CONSOLIDATED FOLLOW-UP REMINDER EVERY 2 HOURS (10:00 - 21:00)
+    // -----------------------------------------------------------------------
+    const inSummaryWindow = il.totalMinutes >= 10 * 60 && il.totalMinutes <= 21 * 60;
     const hoursSinceLastSummary = (il.totalMinutes - sentLog.lastSummaryMin) >= 120;
 
     if (overduePendingItems.length > 0 && inSummaryWindow && hoursSinceLastSummary && sentNow.length === 0) {
@@ -291,6 +333,28 @@ module.exports = async function handler(req, res) {
       if (sumRes.ok) {
         sentLog.lastSummaryMin = il.totalMinutes;
         sentNow.push({ type: 'summary', count: overduePendingItems.length, time: il.timeStr });
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. WARM ENCOURAGING EVENING SUMMARY (21:30 - 22:00, once per day)
+    // -----------------------------------------------------------------------
+    if (il.totalMinutes >= 21 * 60 + 30 && il.totalMinutes <= 22 * 60 && !sentLog.sent.evening_summary) {
+      const pillsDone = supps.filter(s => !!checkedSupps[s.id]).length;
+      const remainingTonight = supps.filter(s => !checkedSupps[s.id]).map(s => s.shortName);
+      const eveningBody = remainingTonight.length === 0
+        ? `כל הכבוד ליאורי! סגרת היום 100% מהתוספים (${pillsDone}/${supps.length}) ו-${waterCount} כוסות מים. לילה טוב ורגוע 🌙`
+        : `סגרת היום ${pillsDone}/${supps.length} כדורים ו-${waterCount} כוסות מים. נשאר לסגור לפני השינה: ${remainingTonight.slice(0, 3).join(', ')}.`;
+
+      const evRes = await sendOneSignalPush({
+        appId,
+        restKey,
+        title: `סיכום ערב • ${pillsDone}/${supps.length} כדורים היום ✨`,
+        body: eveningBody
+      });
+      if (evRes.ok) {
+        sentLog.sent.evening_summary = il.timeStr;
+        sentNow.push({ type: 'evening_summary', pillsDone, totalPills: supps.length });
       }
     }
 
