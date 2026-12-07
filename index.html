@@ -2563,7 +2563,7 @@
     #tab-today.home-clean-mode #pillTrayGrid .pill-card-shell p {
       display: none !important;
     }
-    #tab-today.home-clean-mode #pillTrayGrid .pill-card-shell .flex.flex-wrap.gap-1\.5 {
+    #tab-today.home-clean-mode #pillTrayGrid .pill-card-shell .pill-extra-tags {
       display: none !important;
     }
     #tab-today.home-clean-mode #pillTrayGrid .pill-card-shell {
@@ -3488,6 +3488,123 @@
       border-color: #7C3AED;
     }
 
+  
+    /* ======================================================================
+       DAILY SYMPTOM / ENERGY / SLEEP CHECK-IN CHIPS
+       ====================================================================== */
+    .symptom-tag-btn {
+      padding: 0.38rem 0.72rem;
+      border-radius: 0.65rem;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      background: rgba(109, 40, 217, 0.05);
+      border: 1px solid rgba(109, 40, 217, 0.14);
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .symptom-tag-btn:hover {
+      background: rgba(109, 40, 217, 0.10);
+      color: var(--text-main);
+    }
+    .symptom-tag-btn.active {
+      background: #6D28D9;
+      color: #FFFFFF;
+      border-color: #6D28D9;
+    }
+    body.dark-theme .symptom-tag-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(167, 139, 250, 0.18);
+      color: #D8D2EC;
+    }
+    body.dark-theme .symptom-tag-btn.active {
+      background: #7C3AED;
+      color: #FFFFFF;
+      border-color: #7C3AED;
+    }
+
+  
+    /* ======================================================================
+       VISUAL BOTTLE IDENTITY BADGES, BRAND/GOAL CHIPS & QUICK FILTER BAR
+       ====================================================================== */
+    .pill-qf-btn {
+      padding: 0.32rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      white-space: nowrap;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px solid rgba(24, 17, 38, 0.11);
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .pill-qf-btn.active {
+      background: #5B21B6;
+      color: #FFFFFF;
+      border-color: #5B21B6;
+    }
+    body.dark-theme .pill-qf-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(167, 139, 250, 0.18);
+      color: #D8D2EC;
+    }
+    body.dark-theme .pill-qf-btn.active {
+      background: #7C3AED;
+      color: #FFFFFF;
+      border-color: #7C3AED;
+    }
+
+    .bottle-vis-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid transparent;
+    }
+    .bottle-vis-badge svg {
+      width: 19px !important;
+      height: 19px !important;
+      display: block !important;
+    }
+    .bottle-brand-chip {
+      font-size: 10px;
+      font-weight: 900;
+      padding: 0.12rem 0.45rem;
+      border-radius: 0.4rem;
+      letter-spacing: 0.01em;
+    }
+    .bottle-goal-chip {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 0.12rem 0.45rem;
+      border-radius: 0.4rem;
+      background: rgba(24, 17, 38, 0.055);
+      color: var(--text-muted);
+    }
+    body.dark-theme .bottle-goal-chip {
+      background: rgba(255, 255, 255, 0.08);
+      color: #D8D2EC;
+    }
+
+    /* Distinct Bottle Color Signatures */
+    .vt-iron { background: rgba(225, 29, 72, 0.11); color: #BE123C; border-color: rgba(225, 29, 72, 0.22); }
+    .vt-b12  { background: rgba(124, 58, 237, 0.12); color: #6D28D9; border-color: rgba(124, 58, 237, 0.22); }
+    .vt-prob { background: rgba(13, 148, 136, 0.12); color: #0F766E; border-color: rgba(13, 148, 136, 0.22); }
+    .vt-d3   { background: rgba(217, 119, 6, 0.12);  color: #B45309; border-color: rgba(217, 119, 6, 0.24); }
+    .vt-zinc { background: rgba(2, 132, 199, 0.12);  color: #0369A1; border-color: rgba(2, 132, 199, 0.22); }
+    .vt-mag  { background: rgba(67, 56, 202, 0.12);  color: #4338CA; border-color: rgba(67, 56, 202, 0.22); }
+
+    body.dark-theme .vt-iron { background: rgba(244, 63, 94, 0.18); color: #FDA4AF; }
+    body.dark-theme .vt-b12  { background: rgba(139, 92, 246, 0.20); color: #DDD6FE; }
+    body.dark-theme .vt-prob { background: rgba(20, 184, 166, 0.18); color: #5EEAD4; }
+    body.dark-theme .vt-d3   { background: rgba(245, 158, 11, 0.18); color: #FDE68A; }
+    body.dark-theme .vt-zinc { background: rgba(14, 165, 233, 0.18); color: #7DD3FC; }
+    body.dark-theme .vt-mag  { background: rgba(99, 102, 241, 0.20); color: #C7D2FE; }
+
   </style>
   <!-- PWA & iOS Native App Meta -->
   <link rel="manifest" href="/manifest.json" />
@@ -3985,6 +4102,21 @@
       <div id="moodSmartTipBox" class="hidden tray-card status-warn-box p-4 flex items-center justify-between gap-3">
         <p id="moodSmartTipText" class="text-xs sm:text-sm font-bold leading-relaxed"></p>
         <button id="moodTipCloseBtn" type="button" class="w-7 h-7 rounded-lg tray-card text-xs font-black opacity-80 hover:opacity-100 shrink-0">✕</button>
+
+        <!-- Compact Daily Symptom, Energy & Sleep Log (Synced to Dr. Gemini & Supabase) -->
+        <div class="lg:col-span-12 tray-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-0.5">
+            <span class="text-xs font-black tracking-tight">יומן תחושה, שינה ומיגרנות (מסונכרן לד״ר ג׳מיני)</span>
+            <p class="text-[11px] text-[var(--text-muted)]">סימון מהיר כדי שד״ר ג׳מיני יזהה קשר בין שינה, ברזל וכאבי ראש.</p>
+          </div>
+          <div id="dailySymptomChipsRow" class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-symptom="energy_good" class="symptom-tag-btn">אנרגיה טובה</button>
+            <button type="button" data-symptom="tired" class="symptom-tag-btn">עייפות</button>
+            <button type="button" data-symptom="migraine" class="symptom-tag-btn">מיגרנה / כאב ראש</button>
+            <button type="button" data-symptom="sleep_good" class="symptom-tag-btn">שינה טובה</button>
+            <button type="button" data-symptom="sleep_short" class="symptom-tag-btn">שינה קצרה</button>
+          </div>
+        </div>
       </div>
 
       <!-- 5. SECTION A: THE 6 PILLS TRAY -->
@@ -4003,6 +4135,13 @@
             </button>
             <span id="pillTraySummaryBadge" class="text-xs font-black px-3.5 py-1.5 rounded-full tray-card brand-text tabular-nums">0/6 הושלמו</span>
           </div>
+        </div>
+        <div id="pillQuickFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button type="button" data-pill-filter="all" class="pill-qf-btn active">הכל</button>
+          <button type="button" data-pill-filter="pending" class="pill-qf-btn">ממתינים היום</button>
+          <button type="button" data-pill-filter="morning" class="pill-qf-btn">בוקר</button>
+          <button type="button" data-pill-filter="noon" class="pill-qf-btn">צהריים</button>
+          <button type="button" data-pill-filter="evening" class="pill-qf-btn">ערב ולילה</button>
         </div>
         <div id="pillTrayGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
       </div>
@@ -6638,6 +6777,57 @@
       /* ======================================================================
          8. RENDER 6 PILL CARDS & 6 STATIONS TIMELINE (CLEAN INFOGRAPHIC STYLE)
          ====================================================================== */
+      var activePillQuickFilter = 'all';
+
+      var PILL_VISUAL_META = {
+        supp_iron: {
+          brandTag: 'Thorne',
+          goalTag: 'אנרגיה ופריטין',
+          tone: 'vt-iron',
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>'
+        },
+        supp_b12: {
+          brandTag: 'Jarrow',
+          goalTag: 'דם ועצבים',
+          tone: 'vt-b12',
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>'
+        },
+        supp_probiotic: {
+          brandTag: 'Jarrow',
+          goalTag: 'בטן ועיכול',
+          tone: 'vt-prob',
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+        },
+        supp_d3: {
+          brandTag: 'NOW Foods',
+          goalTag: 'ספיגה וחיסון',
+          tone: 'vt-d3',
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>'
+        },
+        supp_zinc: {
+          brandTag: 'Swanson',
+          goalTag: 'חיסון ועור',
+          tone: 'vt-zinc',
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>'
+        },
+        supp_magnesium: {
+          brandTag: "Doctor's Best",
+          goalTag: 'שינה ומיגרנות',
+          tone: 'vt-mag',
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+        }
+      };
+
+      function getPillVisualMeta(s) {
+        if (PILL_VISUAL_META[s.id]) return PILL_VISUAL_META[s.id];
+        return {
+          brandTag: (s.brand || 'תוסף אישי').split(' ')[0],
+          goalTag: 'תוסף אישי',
+          tone: 'vt-b12',
+          svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/></svg>'
+        };
+      }
+
       function renderPillTray() {
         var container = document.getElementById('pillTrayGrid');
         if (!container) return;
@@ -6650,7 +6840,21 @@
         if (badge) badge.textContent = doneCount + '/' + supplementsData.length + ' הושלמו';
 
         container.innerHTML = '';
-        supplementsData.forEach(function (s) {
+        var visibleList = supplementsData.filter(function (s) {
+          var isD = !!dObj.checkedSupplements[s.id];
+          var mins = typeof parseTimeToMinutesSafe === 'function' ? parseTimeToMinutesSafe(s.dueTimeStr) : (s.dueMinutes || 480);
+          if (activePillQuickFilter === 'pending') return !isD;
+          if (activePillQuickFilter === 'morning') return mins < 11 * 60;
+          if (activePillQuickFilter === 'noon') return mins >= 11 * 60 && mins < 17 * 60;
+          if (activePillQuickFilter === 'evening') return mins >= 17 * 60;
+          return true;
+        });
+        if (visibleList.length === 0) {
+          container.innerHTML = '<div class="col-span-full tray-card p-5 text-center text-xs font-bold text-[var(--text-muted)]">אין תוספים בקטגוריה הזו כרגע ✓</div>';
+          return;
+        }
+        visibleList.forEach(function (s) {
+          var vMeta = getPillVisualMeta(s);
           var isDone = !!dObj.checkedSupplements[s.id];
           var isMissed = missedIds.indexOf(s.id) !== -1;
           var stock = state.pillInventory[s.id] !== undefined ? state.pillInventory[s.id] : 30;
@@ -6691,15 +6895,17 @@
             '<div class="space-y-3">' +
               '<div class="flex items-start justify-between gap-2.5">' +
                 '<div class="flex items-center gap-3 min-w-0">' +
-                  '<div class="w-11 h-11 rounded-xl flex items-center justify-center text-xl shrink-0 ' + s.badgeBg + '">' + s.icon + '</div>' +
+                  '<div class="bottle-vis-badge ' + vMeta.tone + '">' + vMeta.svg + '</div>' +
                   '<div class="min-w-0">' +
                     '<div class="flex items-center gap-1.5 flex-wrap">' +
                       '<span class="text-[11px] font-black tabular-nums brand-text">' + s.dueTimeStr + '</span>' +
+                      '<span class="bottle-brand-chip ' + vMeta.tone + '">' + vMeta.brandTag + '</span>' +
+                      '<span class="bottle-goal-chip">' + vMeta.goalTag + '</span>' +
                       (partialB12 ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full brand-soft-box">½ נלקח</span>' : '') +
-                      (isMissed ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full status-danger-box">⚠️ פוספס</span>' : '') +
+                      (isMissed ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full status-danger-box">פוספס</span>' : '') +
                       (stock <= 10 ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full status-warn-box">נותרו ' + stock + '</span>' : '') +
                     '</div>' +
-                    '<h4 class="text-sm sm:text-[15px] font-black truncate leading-snug">' + s.shortName.split(' (')[0] + '</h4>' +
+                    '<h4 class="text-sm sm:text-[15px] font-black truncate leading-snug mt-0.5">' + s.shortName.split(' (')[0] + '</h4>' +
                     '<p class="text-[11px] text-[var(--text-muted)] font-medium truncate">' + s.brand + ' • ' + s.dose + '</p>' +
                   '</div>' +
                 '</div>' +
@@ -6711,7 +6917,7 @@
               '<p class="text-xs text-[var(--text-muted)] font-medium leading-relaxed">' + s.shortRule + '</p>' +
             '</div>' +
             '<div class="space-y-2">' +
-              '<div class="flex flex-wrap gap-1.5">' + tagsHtml + '</div>' +
+              '<div class="pill-extra-tags flex flex-wrap gap-1.5">' + tagsHtml + '</div>' +
               b12Extra +
             '</div>';
 
@@ -7789,6 +7995,10 @@
                   '<button type="button" data-inv-refill="' + s.id + '" class="px-2 h-7 rounded-lg tray-card text-[10px] font-black brand-text">בקבוק חדש (' + s.bottleSize + ')</button>' +
                 '</div>' +
                 '<button type="button" data-inv-shop="' + s.id + '" class="px-2 h-7 rounded-lg tray-card text-[10px] font-black brand-text">+ סל 🛒</button>' +
+              '</div>' +
+              '<div class="pt-1 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">' +
+                '<span class="text-[10px] font-bold text-[var(--text-muted)]">חידוש בקבוק:</span>' +
+                '<a href="' + (s.id === 'supp_iron' ? 'https://www.thorne.com/products/dp/iron-bisglycinate' : ('https://www.iherb.com/search?kw=' + encodeURIComponent((s.brand || s.shortName || '').split('(')[0].trim()))) + '" target="_blank" rel="noopener noreferrer" class="text-[11px] font-extrabold ' + (low ? 'text-[#B45309] underline' : 'brand-text hover:underline') + '">הזמנה מהירה ↗</a>' +
               '</div>';
             invGrid.appendChild(card);
           });
@@ -8322,6 +8532,17 @@
           ironTimerStatus: ironStatus,
           waterToday: (todayObj.waterCount || 0) + ' / ' + (state.waterGoal || 10),
           moodToday: todayObj.mood || 'לא דווח',
+          symptomsToday: Array.isArray(todayObj.symptomTags) ? todayObj.symptomTags : [],
+          weeklySymptomSummary: (function () {
+            var counts = {};
+            Object.keys(state.days || {}).forEach(function (k) {
+              var arr = state.days[k] && state.days[k].symptomTags;
+              if (Array.isArray(arr)) {
+                arr.forEach(function (tag) { counts[tag] = (counts[tag] || 0) + 1; });
+              }
+            });
+            return counts;
+          })(),
           irregularModeToday: todayObj.irregularMode || 'רגיל',
           realCalendarStreakDays: calculateStreak(),
           missedPillsToday: missed.missedSupps.map(function (s) { return s.dueTimeStr + ' ' + s.shortName; }),
@@ -9471,6 +9692,61 @@
           });
         }
       })();
+
+      (function initPillQuickFilters() {
+        var bar = document.getElementById('pillQuickFilterBar');
+        if (!bar) return;
+        bar.querySelectorAll('.pill-qf-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            activePillQuickFilter = btn.getAttribute('data-pill-filter') || 'all';
+            bar.querySelectorAll('.pill-qf-btn').forEach(function (b) {
+              b.classList.toggle('active', b === btn);
+            });
+            renderPillTray();
+          });
+        });
+      })();
+
+
+      // ====================================================================
+      // DAILY SYMPTOM, ENERGY & SLEEP CHECK-IN CONTROLLER
+      // ====================================================================
+      (function initDailySymptomTracker() {
+        var row = document.getElementById('dailySymptomChipsRow');
+        if (!row) return;
+
+        function refreshSymptomUI() {
+          if (typeof state === 'undefined' || !state.days) return;
+          var dObj = state.days[state.selectedDayIndex] || {};
+          var activeTags = Array.isArray(dObj.symptomTags) ? dObj.symptomTags : [];
+          row.querySelectorAll('.symptom-tag-btn').forEach(function (btn) {
+            var tag = btn.getAttribute('data-symptom');
+            btn.classList.toggle('active', activeTags.indexOf(tag) !== -1);
+          });
+        }
+
+        row.querySelectorAll('.symptom-tag-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var tag = btn.getAttribute('data-symptom');
+            if (!state.days[state.selectedDayIndex]) state.days[state.selectedDayIndex] = createEmptyDay();
+            var dObj = state.days[state.selectedDayIndex];
+            if (!Array.isArray(dObj.symptomTags)) dObj.symptomTags = [];
+            var idx = dObj.symptomTags.indexOf(tag);
+            if (idx === -1) dObj.symptomTags.push(tag);
+            else dObj.symptomTags.splice(idx, 1);
+            saveState();
+            refreshSymptomUI();
+          });
+        });
+
+        // Keep synced when switching weekday or rendering
+        var origRenderDay = window.renderDayAndWaterRow;
+        document.getElementById('weekdayButtonsRow') && document.getElementById('weekdayButtonsRow').addEventListener('click', function () {
+          setTimeout(refreshSymptomUI, 40);
+        });
+        refreshSymptomUI();
+      })();
+
 
       // ====================================================================
       // SMART VITAMIN & SCHEDULE MODAL + LIVE CLINICAL CONFLICT ENGINE
