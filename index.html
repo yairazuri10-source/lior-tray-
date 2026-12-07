@@ -3605,6 +3605,19 @@
     body.dark-theme .vt-zinc { background: rgba(14, 165, 233, 0.18); color: #7DD3FC; }
     body.dark-theme .vt-mag  { background: rgba(99, 102, 241, 0.20); color: #C7D2FE; }
 
+  
+    /* Fix squished header title/date on narrow iPhone screens (< 520px) */
+    @media (max-width: 520px) {
+      header.glass-header h1,
+      header.glass-header #headerDateSub,
+      header.glass-header #mobileActiveTabBtn {
+        display: none !important;
+      }
+      header.glass-header .header-toolbar {
+        gap: 0.35rem !important;
+      }
+    }
+
   </style>
   <!-- PWA & iOS Native App Meta -->
   <link rel="manifest" href="/manifest.json" />
@@ -4096,14 +4109,8 @@
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- Smart Mood Tip -->
-      <div id="moodSmartTipBox" class="hidden tray-card status-warn-box p-4 flex items-center justify-between gap-3">
-        <p id="moodSmartTipText" class="text-xs sm:text-sm font-bold leading-relaxed"></p>
-        <button id="moodTipCloseBtn" type="button" class="w-7 h-7 rounded-lg tray-card text-xs font-black opacity-80 hover:opacity-100 shrink-0">✕</button>
-
-        <!-- Compact Daily Symptom, Energy & Sleep Log (Synced to Dr. Gemini & Supabase) -->
+        <!-- Compact Daily Symptom, Energy & Sleep Log (Full-width inside Day & Water Tab) -->
         <div class="lg:col-span-12 tray-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div class="space-y-0.5">
             <span class="text-xs font-black tracking-tight">יומן תחושה, שינה ומיגרנות (מסונכרן לד״ר ג׳מיני)</span>
@@ -4117,6 +4124,12 @@
             <button type="button" data-symptom="sleep_short" class="symptom-tag-btn">שינה קצרה</button>
           </div>
         </div>
+      </div>
+
+      <!-- Smart Mood Tip (Clean, Full-Width Alert Bar) -->
+      <div id="moodSmartTipBox" class="hidden tray-card status-warn-box p-4 flex items-center justify-between gap-3">
+        <p id="moodSmartTipText" class="text-xs sm:text-sm font-bold leading-relaxed"></p>
+        <button id="moodTipCloseBtn" type="button" class="w-7 h-7 rounded-lg tray-card text-xs font-black opacity-80 hover:opacity-100 shrink-0">✕</button>
       </div>
 
       <!-- 5. SECTION A: THE 6 PILLS TRAY -->
