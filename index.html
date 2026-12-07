@@ -4864,6 +4864,7 @@
 
         <!-- Realistic Doctor Consultation Quick Prompts -->
         <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-ai-prompt="נתח לי בצורה ברורה וקצרה את כל בדיקות הדם שסרקתי מה-PDF — מה תקין, מה חריג או גבולי, ומה ההמלצה הפרקטית לליאור?" class="ai-quick-chip tray-elevated tray-elevated-interactive px-3 py-1.5 rounded-full text-[11px] font-extrabold brand-text">🧪 נתח את בדיקות הדם שסרקתי</button>
           <button type="button" class="ai-quick-q tray-elevated tray-elevated-interactive px-3 py-1.5 rounded-full text-xs font-bold brand-text">שכחה לקחת D3 בצהריים — אפשר בערב?</button>
           <button type="button" class="ai-quick-q tray-elevated tray-elevated-interactive px-3 py-1.5 rounded-full text-xs font-bold">עברה שעה מהברזל, אפשר קפה עם חלב סויה?</button>
           <button type="button" class="ai-quick-q tray-elevated tray-elevated-interactive px-3 py-1.5 rounded-full text-xs font-bold brand-text">יש לה קצת חולשה וכאב ראש, מה לעשות?</button>
@@ -8141,7 +8142,17 @@
           '<span class="brand-text font-black">🩺 תיק ליאור חי (' + il.timeStr + ')</span>' +
           '<span class="text-[var(--text-main)]">🩸 פריטין: ' + ferritinVal + '</span>' +
           '<span class="text-[var(--text-main)]">❄️ B12: ' + b12Val + '</span>' +
-          '<span class="brand-text font-black">💊 היום: ' + donePills + '/6</span>' +
+          '<span class="brand-text font-black">💊 היום: ' + donePills + '/' + supplementsData.length + '</span>' +
+          (function () {
+            try {
+              var r = window.__ltStorage ? window.__ltStorage.get('lior_tray_scanned_labs_v1') : null;
+              var p = r ? JSON.parse(r) : null;
+              if (p && Array.isArray(p.items) && p.items.length > 0) {
+                return '<span class="status-ok-box px-2 py-0.5 rounded-full text-[10px] font-black">🧪 ' + p.items.length + ' בדיקות דם מה-PDF מסונכרנות</span>';
+              }
+            } catch (e) {}
+            return '';
+          })() +
           '<span class="text-[var(--text-main)]">💧 מים: ' + (todayObj.waterCount || 0) + '/' + (state.waterGoal || 10) + '</span>' +
           '<span class="' + (missedTotal > 0 ? 'text-[var(--danger-text)]' : 'text-[var(--text-muted)]') + '">' +
             (missedTotal > 0 ? ('🚨 פוספסו: ' + missedTotal) : ('🍽️ ' + liveInfo.currentStation.shortLabel)) +
@@ -8317,6 +8328,30 @@
           missedMealsToday: missed.missedMeals.map(function (m) { return m.time + ' ' + m.shortLabel; }),
           pills: pillsStatus,
           bloodLabs: labs,
+          scannedPdfLabReport: (function () {
+            try {
+              var raw = window.__ltStorage ? window.__ltStorage.get('lior_tray_scanned_labs_v1') : null;
+              if (!raw) return null;
+              var parsed = JSON.parse(raw);
+              if (!parsed || !Array.isArray(parsed.items) || parsed.items.length === 0) return null;
+              var flagged = [];
+              var allCompact = [];
+              parsed.items.forEach(function (it) {
+                var line = (it.label || it.key) + ': ' + (it.displayVal !== undefined ? it.displayVal : it.val) + ' ' + (it.unit || '') + ' [' + (it.evalLabel || 'תקין') + ']';
+                allCompact.push(line);
+                if (it.evalCode === 'bad' || it.evalCode === 'warn') flagged.push(line);
+              });
+              return {
+                hmo: (parsed.meta && parsed.meta.hmo) || '',
+                date: (parsed.meta && parsed.meta.date) || '',
+                totalTestsScanned: parsed.items.length,
+                abnormalOrBorderline: flagged,
+                allScannedTests: allCompact
+              };
+            } catch (e) {
+              return null;
+            }
+          })(),
           pendingShoppingItems: pendingShop.slice(0, 12)
         });
       }
