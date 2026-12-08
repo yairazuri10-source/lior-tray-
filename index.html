@@ -4811,19 +4811,22 @@
       <div id="configPrefsPanel" data-seg-panel="config" class="hidden space-y-5">
         <!-- iPhone / Web Push Notifications Activation Card (OneSignal) -->
         <!-- Personal Daily Note for Lior's Home Screen (Synced via Supabase) -->
-        <div id="yairNoteEditorCard" class="tray-card p-5 sm:p-6 space-y-3">
-          <div class="space-y-0.5">
-            <span class="brand-eyebrow">הודעה אישית במסך הבית</span>
-            <h3 class="text-base font-black tracking-tight">הודעה מיאיר לליאור</h3>
-            <p class="text-xs text-[var(--text-muted)]">מה שתכתוב כאן יופיע אוטומטית בראש מסך הבית באייפון של ליאור דרך הענן.</p>
-          </div>
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <input id="yairNoteInput" type="text" maxlength="160" placeholder="למשל: בוקר טוב אהובה, בהצלחה היום ואל תשכחי מים ❤️" class="input-base flex-1 text-xs py-2.5 px-3" />
-            <div class="flex flex-wrap items-center gap-2 shrink-0">
-              <button id="sendYairPushBtn" type="button" class="btn-primary text-xs px-4 py-2.5 rounded-xl font-black cursor-pointer">שלח כהתראה עכשיו 🔔</button>
-              <button id="saveYairNoteBtn" type="button" class="hdr-pill hdr-pill-progress text-xs font-bold cursor-pointer">שמור במסך הבית</button>
-              <button id="clearYairNoteBtn" type="button" class="vit-del-btn">נקה</button>
+        <div id="yairNoteEditorCard" class="hidden tray-card p-5 sm:p-6 space-y-3 border border-violet-400/40">
+          <div class="flex items-center justify-between gap-2">
+            <div class="space-y-0.5">
+              <span class="brand-eyebrow">שליחה פרטית (חסוי)</span>
+              <h3 class="text-base font-black tracking-tight">שליחת התראת פוש מותאמת אישית</h3>
             </div>
+            <button id="hideSecretPushCardBtn" type="button" class="text-xs font-bold text-[var(--text-muted)] hover:underline cursor-pointer">הסתר ✕</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="yairPushTitleInput" type="text" maxlength="60" value="LIOR TRAY ✨" placeholder="כותרת ההתראה" class="input-base text-xs py-2.5 px-3" />
+            <input id="yairNoteInput" type="text" maxlength="160" placeholder="כתוב כאן כל הודעה שתקפוץ לה לטלפון..." class="input-base sm:col-span-2 text-xs py-2.5 px-3" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2 justify-end">
+            <button id="sendYairPushBtn" type="button" class="btn-primary text-xs px-4 py-2.5 rounded-xl font-black cursor-pointer">שלח כהתראה עכשיו 🔔</button>
+            <button id="saveYairNoteBtn" type="button" class="hidden"></button>
+            <button id="clearYairNoteBtn" type="button" class="hidden"></button>
           </div>
         </div>
 
@@ -9865,9 +9868,7 @@
           banner.classList.add('hidden');
           return;
         }
-        textEl.textContent = note;
-        if (metaEl) metaEl.textContent = (state && state.yairDailyNoteTime) ? ('עודכן ב-' + state.yairDailyNoteTime) : '';
-        banner.classList.remove('hidden');
+        banner.classList.add('hidden');
       }
 
       (function initYairNoteEditor() {
@@ -9883,11 +9884,8 @@
               if (typeof showToast === 'function') showToast('כתוב קודם הודעה לשליחה');
               return;
             }
-            // Also save to Home Screen + Supabase so she sees it in the app too
-            state.yairDailyNote = val;
-            state.yairDailyNoteTime = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
-            saveState();
-            renderYairLoveNote();
+            var titleInp = document.getElementById('yairPushTitleInput');
+            var customTitle = (titleInp && titleInp.value ? titleInp.value : '').trim() || 'LIOR TRAY ✨';
 
             if (!window.location || !/^https?:/.test(window.location.protocol)) {
               if (typeof showToast === 'function') showToast('שליחת התראה חיה פועלת באתר lior-tray.vercel.app');
@@ -9901,11 +9899,12 @@
               var res = await fetch('/api/cron', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title: 'הודעה מיאיר ❤️', body: val })
+                body: JSON.stringify({ title: customTitle, body: val })
               });
               var data = await res.json().catch(function () { return {}; });
               if (res.ok && data.ok) {
-                if (typeof showToast === 'function') showToast('ההתראה קפצה לליאור לטלפון ✓');
+                inp.value = '';
+                if (typeof showToast === 'function') showToast('ההתראה נשלחה לטלפון ✓');
               } else {
                 if (typeof showToast === 'function') showToast('שגיאה בשליחת ההתראה — בדוק ש-cron.js המעודכן הועלה');
               }
@@ -12947,6 +12946,60 @@ var BIOMARKERS = [
         setInterval(function () {
           if (document.visibilityState === 'visible') pullFromCloud(false);
         }, 12000);
+      })();
+
+    
+      // ====================================================================
+      // SECRET PUSH PANEL UNLOCK (5 TAPS ON LOGO OR #yair IN URL)
+      // ====================================================================
+      (function initSecretPushUnlock() {
+        var card = document.getElementById('yairNoteEditorCard');
+        var hideBtn = document.getElementById('hideSecretPushCardBtn');
+        if (!card) return;
+
+        function revealSecretPanel() {
+          var cfgBtn = document.querySelector('#sideNavDrawer .tab-btn[data-tab="config"]');
+          if (cfgBtn) cfgBtn.click();
+          var prefsSeg = document.querySelector('[data-seg-target="configPrefsPanel"]');
+          if (prefsSeg) prefsSeg.click();
+          card.classList.remove('hidden');
+          setTimeout(function () {
+            try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+          }, 120);
+        }
+
+        if (hideBtn) {
+          hideBtn.addEventListener('click', function () {
+            card.classList.add('hidden');
+          });
+        }
+
+        // Unlock via #yair URL hash (and immediately clean the hash so it's invisible)
+        try {
+          if (window.location && (window.location.hash === '#yair' || window.location.hash === '#secret')) {
+            setTimeout(revealSecretPanel, 250);
+            if (window.history && window.history.replaceState) {
+              window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+          }
+        } catch (e) {}
+
+        // Unlock via 5 quick taps on the purple brand logo (header or sidebar)
+        var tapCount = 0;
+        var tapTimer = null;
+        document.querySelectorAll('header .bg-\[var\(--brand\)\], #sideNavDrawer .bg-\[var\(--brand\)\]').forEach(function (logoEl) {
+          logoEl.style.cursor = 'pointer';
+          logoEl.addEventListener('click', function () {
+            tapCount++;
+            if (tapTimer) clearTimeout(tapTimer);
+            if (tapCount >= 5) {
+              tapCount = 0;
+              revealSecretPanel();
+            } else {
+              tapTimer = setTimeout(function () { tapCount = 0; }, 1600);
+            }
+          });
+        });
       })();
 
     </script>
