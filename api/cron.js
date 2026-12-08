@@ -231,7 +231,7 @@ module.exports = async function handler(req, res) {
       const dueKey = `due_${s.id}`;
       const missedKey = `missed_${s.id}`;
 
-      if (diff >= -2 && diff <= 14 && !sentLog.sent[dueKey]) {
+      if (diff >= -2 && diff <= 19 && !sentLog.sent[dueKey]) {
         const pushRes = await sendOneSignalPush({
           appId,
           restKey,
@@ -273,7 +273,7 @@ module.exports = async function handler(req, res) {
       const dueKey = `meal_due_${m.slotKey}`;
       const missedKey = `meal_missed_${m.slotKey}`;
 
-      if (diff >= -2 && diff <= 14 && !sentLog.sent[dueKey]) {
+      if (diff >= -2 && diff <= 19 && !sentLog.sent[dueKey]) {
         const pushRes = await sendOneSignalPush({
           appId,
           restKey,
@@ -345,7 +345,7 @@ module.exports = async function handler(req, res) {
     // 6. CONSOLIDATED FOLLOW-UP REMINDER EVERY 2 HOURS (10:00 - 21:00)
     // -----------------------------------------------------------------------
     const inSummaryWindow = il.totalMinutes >= 10 * 60 && il.totalMinutes <= 21 * 60;
-    const hoursSinceLastSummary = (il.totalMinutes - sentLog.lastSummaryMin) >= 120;
+    const hoursSinceLastSummary = (il.totalMinutes - sentLog.lastSummaryMin) >= 60;
 
     if (overduePendingItems.length > 0 && inSummaryWindow && hoursSinceLastSummary && sentNow.length === 0) {
       const listPreview = overduePendingItems.slice(0, 4).join(' • ');
