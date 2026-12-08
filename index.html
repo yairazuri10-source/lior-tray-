@@ -3618,6 +3618,69 @@
       }
     }
 
+  
+    /* ======================================================================
+       YAIR PERSONAL DAILY NOTE RIBBON & LIVE COFFEE COUNTDOWN CARD
+       ====================================================================== */
+    .yair-note-ribbon {
+      display: flex;
+      align-items: center;
+      padding: 0.85rem 1.05rem;
+      border-radius: 1rem;
+      background: linear-gradient(135deg, rgba(255, 241, 242, 0.94) 0%, rgba(245, 243, 255, 0.96) 100%);
+      border: 1px solid rgba(225, 29, 72, 0.22);
+      box-shadow: 0 6px 20px -12px rgba(225, 29, 72, 0.22);
+      color: #4C0519;
+    }
+    body.dark-theme .yair-note-ribbon {
+      background: linear-gradient(135deg, rgba(136, 19, 55, 0.28) 0%, rgba(46, 16, 101, 0.42) 100%);
+      border-color: rgba(251, 113, 133, 0.30);
+      color: #FFE4E6;
+    }
+    .yair-heart-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 0.7rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(225, 29, 72, 0.14);
+      color: #E11D48;
+      flex-shrink: 0;
+    }
+    body.dark-theme .yair-heart-badge {
+      background: rgba(251, 113, 133, 0.20);
+      color: #FDA4AF;
+    }
+    .yair-heart-badge svg {
+      width: 17px !important;
+      height: 17px !important;
+    }
+    .yair-note-label {
+      color: #BE123C;
+    }
+    body.dark-theme .yair-note-label {
+      color: #FDA4AF;
+    }
+
+    /* Upgraded Coffee Countdown Pill inside Hero */
+    .coffee-timer-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+    }
+    .coffee-timer-card.coffee-wait {
+      background: linear-gradient(135deg, rgba(180, 83, 9, 0.45) 0%, rgba(120, 53, 15, 0.55) 100%) !important;
+      color: #FEF3C7 !important;
+    }
+    .coffee-timer-card.coffee-ready {
+      background: linear-gradient(135deg, rgba(5, 150, 105, 0.45) 0%, rgba(4, 120, 87, 0.55) 100%) !important;
+      color: #ECFDF5 !important;
+    }
+
   </style>
   <!-- PWA & iOS Native App Meta -->
   <link rel="manifest" href="/manifest.json" />
@@ -3860,6 +3923,21 @@
          TAB 1: HOME / TODAY (UNIFIED PURPLE & WHITE EDITORIAL COMMAND CENTER)
          ====================================================================== -->
     <section id="tab-today" class="tab-panel space-y-6 home-clean-mode">
+      <!-- PERSONAL DAILY NOTE FROM YAIR (SYNCED LIVE VIA SUPABASE — HIDDEN WHEN EMPTY) -->
+      <div id="yairLoveNoteBanner" class="hidden yair-note-ribbon">
+        <div class="flex items-start gap-3 min-w-0 flex-1">
+          <div class="yair-heart-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </div>
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[11px] font-black yair-note-label">הודעה מיאיר</span>
+              <span id="yairNoteTimeMeta" class="text-[10px] font-bold opacity-70"></span>
+            </div>
+            <p id="yairLoveNoteText" class="text-xs sm:text-sm font-bold leading-snug"></p>
+          </div>
+        </div>
+      </div>
 
       <!-- 1. SPOTLIGHT FOCUS CARD + MONOCHROME VIOLET DUAL-RING INFOGRAPHIC -->
       <div class="tray-card hero-command-bg p-5 sm:p-6 space-y-5">
@@ -3982,7 +4060,8 @@
             <span id="ironTimerIcon" class="text-lg">⏳</span>
             <span id="ironTimerText">מחשב טיימר הפרדה מקפה וחלב...</span>
           </div>
-          <span id="ironTimerBadge" class="text-xs font-black px-3 py-1 rounded-full bg-white/70 text-[#92400E] tabular-nums">--:--</span>
+          <span id="ironTimerBadge" class="text-xs font-black px-3 py-1 rounded-full bg-white/85 text-[#451A03] tabular-nums">--:--</span>
+          <div class="w-full h-1.5 rounded-full bg-black/15 overflow-hidden"><div id="coffeeTimerProgressFill" class="h-full rounded-full bg-white transition-all duration-500" style="width:0%"></div></div>
         </div>
 
         <!-- Live Metabolic Schedule Conflict Notice (Shows automatically if custom hours have conflicts) -->
@@ -4731,6 +4810,23 @@
 
       <div id="configPrefsPanel" data-seg-panel="config" class="hidden space-y-5">
         <!-- iPhone / Web Push Notifications Activation Card (OneSignal) -->
+        <!-- Personal Daily Note for Lior's Home Screen (Synced via Supabase) -->
+        <div id="yairNoteEditorCard" class="tray-card p-5 sm:p-6 space-y-3">
+          <div class="space-y-0.5">
+            <span class="brand-eyebrow">הודעה אישית במסך הבית</span>
+            <h3 class="text-base font-black tracking-tight">הודעה מיאיר לליאור</h3>
+            <p class="text-xs text-[var(--text-muted)]">מה שתכתוב כאן יופיע אוטומטית בראש מסך הבית באייפון של ליאור דרך הענן.</p>
+          </div>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <input id="yairNoteInput" type="text" maxlength="160" placeholder="למשל: בוקר טוב אהובה, בהצלחה היום ואל תשכחי מים ❤️" class="input-base flex-1 text-xs py-2.5 px-3" />
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button id="sendYairPushBtn" type="button" class="btn-primary text-xs px-4 py-2.5 rounded-xl font-black cursor-pointer">שלח כהתראה עכשיו 🔔</button>
+              <button id="saveYairNoteBtn" type="button" class="hdr-pill hdr-pill-progress text-xs font-bold cursor-pointer">שמור במסך הבית</button>
+              <button id="clearYairNoteBtn" type="button" class="vit-del-btn">נקה</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Live Supabase Cloud Sync Card -->
         <div id="cloudSyncCard" class="tray-card p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
           <div class="space-y-1 min-w-0 flex-1">
@@ -6163,6 +6259,12 @@
         }
       }
 
+      function saveLocalUiOnly() {
+        try {
+          window.__ltStorage.set(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
       function saveState() {
         try {
           window.__ltStorage.set(STORAGE_KEY, JSON.stringify(state));
@@ -6460,23 +6562,31 @@
         var todayObj = state.days[il.dayIndex] || createEmptyDay();
         if (timerBar && todayObj.checkedSupplements['supp_iron'] && todayObj.ironTakenAtMs) {
           var elapsedMs = Date.now() - todayObj.ironTakenAtMs;
-          var remMs = (120 * 60000) - elapsedMs;
+          var totalWaitMs = 120 * 60000;
+          var remMs = totalWaitMs - elapsedMs;
+          var unlockDate = new Date(todayObj.ironTakenAtMs + totalWaitMs);
+          var unlockStr = String(unlockDate.getHours()).padStart(2, '0') + ':' + String(unlockDate.getMinutes()).padStart(2, '0');
+          var pctCoffee = Math.max(0, Math.min(100, Math.round((elapsedMs / totalWaitMs) * 100)));
+
           timerBar.classList.remove('hidden');
           if (remMs > 0) {
-            var rMin = Math.ceil(remMs / 60000);
-            var rh = Math.floor(rMin / 60);
-            var rm = rMin % 60;
-            timerBar.className = 'status-warn-box px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-2';
-            timerIcon.textContent = '⏳';
-            timerText.textContent = 'הפרדת ברזל מקפה, תה, חלב וחלב סויה פעילה — ממתינים לספיגה נקייה';
-            timerBadge.textContent = 'עוד ' + (rh > 0 ? rh + 'ש׳ ' : '') + rm + ' דק׳';
-            timerBadge.className = 'text-xs font-black px-3 py-1 rounded-full tray-card tabular-nums';
+            var remMinTotal = Math.ceil(remMs / 60000);
+            var rh = Math.floor(remMinTotal / 60);
+            var rm = remMinTotal % 60;
+            var remFmt = rh + ':' + String(rm).padStart(2, '0');
+            timerBar.className = 'coffee-timer-card coffee-wait px-4 py-3 rounded-xl space-y-2';
+            if (timerIcon) timerIcon.textContent = '☕';
+            if (timerText) timerText.textContent = 'קפה / חלב מותר בעוד ' + remFmt + ' (בשעה ' + unlockStr + ')';
+            if (timerBadge) timerBadge.textContent = unlockStr;
+            var progEl = document.getElementById('coffeeTimerProgressFill');
+            if (progEl) progEl.style.width = pctCoffee + '%';
           } else {
-            timerBar.className = 'status-ok-box px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-2';
-            timerIcon.textContent = '☕';
-            timerText.textContent = 'עברו שעתיים מהברזל! מותר עכשיו קפה או חלב סויה בכיף ✓';
-            timerBadge.textContent = 'פתוח לקפה ✓';
-            timerBadge.className = 'text-xs font-black px-3 py-1 rounded-full tray-card';
+            timerBar.className = 'coffee-timer-card coffee-ready px-4 py-3 rounded-xl space-y-2';
+            if (timerIcon) timerIcon.textContent = '✓';
+            if (timerText) timerText.textContent = 'עברו שעתיים מהברזל (מאז ' + unlockStr + ') — מותר קפה, חלב או סויה בכיף!';
+            if (timerBadge) timerBadge.textContent = 'מותר קפה';
+            var progEl2 = document.getElementById('coffeeTimerProgressFill');
+            if (progEl2) progEl2.style.width = '100%';
           }
         } else if (timerBar) {
           timerBar.classList.add('hidden');
@@ -8668,12 +8778,12 @@
           ? [
               `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodedKey}`,
               `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3-flash-preview:generateContent?key=${encodedKey}`,
-              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodedKey}`,
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
               `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodedKey}`
             ]
           : [
-              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodedKey}`,
-              `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodedKey}`,
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
+              `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
               `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodedKey}`
             ];
 
@@ -9666,7 +9776,7 @@
         });
         if (typeof window.closeSideNav === 'function') window.closeSideNav();
         if (typeof window.syncSideNavUI === 'function') window.syncSideNavUI(tabName);
-        saveState();
+        saveLocalUiOnly();
         renderAll();
         try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
       }
@@ -9686,6 +9796,7 @@
         renderMatrixTab();
         renderRemindersTab();
         renderChat();
+        if (typeof renderYairLoveNote === 'function') renderYairLoveNote();
       }
 
       window.__reloadStateFromStorageAndRender = function () {
@@ -9697,6 +9808,20 @@
           if (typeof window.__reloadScannedLabsFromStorage === 'function') window.__reloadScannedLabsFromStorage();
           renderAll();
         } catch (e) {}
+      };
+
+      window.__isLocalStateEmpty = function () {
+        try {
+          if (!state || !state.days) return true;
+          for (var i = 0; i < 7; i++) {
+            var d = state.days[i];
+            if (!d) continue;
+            if (d.waterCount > 0) return false;
+            if (d.checkedSupplements && Object.keys(d.checkedSupplements).some(function (k) { return d.checkedSupplements[k]; })) return false;
+            if (d.checkedMeals && Object.keys(d.checkedMeals).some(function (k) { return d.checkedMeals[k]; })) return false;
+          }
+          return true;
+        } catch (e) { return false; }
       };
 
 
@@ -9717,6 +9842,102 @@
           });
         }
       })();
+
+      // ====================================================================
+      // YAIR PERSONAL DAILY NOTE & LIVE COFFEE COUNTDOWN SYNC
+      // ====================================================================
+      function renderYairLoveNote() {
+        var banner = document.getElementById('yairLoveNoteBanner');
+        var textEl = document.getElementById('yairLoveNoteText');
+        var metaEl = document.getElementById('yairNoteTimeMeta');
+        var inp = document.getElementById('yairNoteInput');
+        var note = (state && typeof state.yairDailyNote === 'string') ? state.yairDailyNote.trim() : '';
+
+        if (inp && document.activeElement !== inp) {
+          inp.value = note;
+        }
+        if (!banner || !textEl) return;
+        if (!note) {
+          banner.classList.add('hidden');
+          return;
+        }
+        textEl.textContent = note;
+        if (metaEl) metaEl.textContent = (state && state.yairDailyNoteTime) ? ('עודכן ב-' + state.yairDailyNoteTime) : '';
+        banner.classList.remove('hidden');
+      }
+
+      (function initYairNoteEditor() {
+        var sendPushBtn = document.getElementById('sendYairPushBtn');
+        var saveBtn = document.getElementById('saveYairNoteBtn');
+        var clearBtn = document.getElementById('clearYairNoteBtn');
+        var inp = document.getElementById('yairNoteInput');
+
+        if (sendPushBtn && inp) {
+          sendPushBtn.addEventListener('click', async function () {
+            var val = (inp.value || '').trim();
+            if (!val) {
+              if (typeof showToast === 'function') showToast('כתוב קודם הודעה לשליחה');
+              return;
+            }
+            // Also save to Home Screen + Supabase so she sees it in the app too
+            state.yairDailyNote = val;
+            state.yairDailyNoteTime = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+            saveState();
+            renderYairLoveNote();
+
+            if (!window.location || !/^https?:/.test(window.location.protocol)) {
+              if (typeof showToast === 'function') showToast('שליחת התראה חיה פועלת באתר lior-tray.vercel.app');
+              return;
+            }
+
+            sendPushBtn.disabled = true;
+            var origLabel = sendPushBtn.textContent;
+            sendPushBtn.textContent = 'שולח התראה...';
+            try {
+              var res = await fetch('/api/cron', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: 'הודעה מיאיר ❤️', body: val })
+              });
+              var data = await res.json().catch(function () { return {}; });
+              if (res.ok && data.ok) {
+                if (typeof showToast === 'function') showToast('ההתראה קפצה לליאור לטלפון ✓');
+              } else {
+                if (typeof showToast === 'function') showToast('שגיאה בשליחת ההתראה — בדוק ש-cron.js המעודכן הועלה');
+              }
+            } catch (e) {
+              if (typeof showToast === 'function') showToast('שגיאת חיבור בשליחת ההתראה');
+            } finally {
+              sendPushBtn.disabled = false;
+              sendPushBtn.textContent = origLabel;
+            }
+          });
+        }
+
+        if (saveBtn && inp) {
+          saveBtn.addEventListener('click', function () {
+            var val = (inp.value || '').trim();
+            state.yairDailyNote = val;
+            state.yairDailyNoteTime = val ? new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '';
+            saveState();
+            renderYairLoveNote();
+            if (typeof showToast === 'function') {
+              showToast(val ? 'ההודעה נשמרה ותופיע אצל ליאור במסך הבית ❤️' : 'ההודעה נוקתה');
+            }
+          });
+        }
+        if (clearBtn && inp) {
+          clearBtn.addEventListener('click', function () {
+            inp.value = '';
+            state.yairDailyNote = '';
+            state.yairDailyNoteTime = '';
+            saveState();
+            renderYairLoveNote();
+            if (typeof showToast === 'function') showToast('ההודעה הוסרה ממסך הבית');
+          });
+        }
+      })();
+
 
       (function initPillQuickFilters() {
         var bar = document.getElementById('pillQuickFilterBar');
@@ -10569,7 +10790,7 @@ var BIOMARKERS = [
           endpoints.push(
             'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=' + enc,
             'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + enc,
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + enc
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + enc
           );
         }
         if (endpoints.length === 0) return null;
@@ -12662,7 +12883,7 @@ var BIOMARKERS = [
               var remoteMs = new Date(data.updatedAt).getTime();
               var localMs = localTs ? new Date(localTs).getTime() : 0;
 
-              if (!localTs || remoteMs > localMs + 800) {
+              if (!localTs || remoteMs > localMs + 800 || (typeof window.__isLocalStateEmpty === 'function' && window.__isLocalStateEmpty())) {
                 // Cloud is newer -> pull and immediately update UI on screen!
                 isApplyingRemote = true;
                 try {
