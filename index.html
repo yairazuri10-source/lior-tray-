@@ -9802,9 +9802,13 @@
       window.__reloadStateFromStorageAndRender = function () {
         try {
           var keepTab = (state && state.activeTab) ? state.activeTab : 'today';
+          var ilNow = typeof getIsraelTimeInfo === 'function' ? getIsraelTimeInfo() : null;
           if (typeof loadCustomSupplementsIntoProtocol === 'function') loadCustomSupplementsIntoProtocol();
           loadState();
-          if (state) state.activeTab = keepTab;
+          if (state) {
+            state.activeTab = keepTab;
+            if (ilNow && typeof ilNow.dayIndex === 'number') state.selectedDayIndex = ilNow.dayIndex;
+          }
           if (typeof window.__reloadScannedLabsFromStorage === 'function') window.__reloadScannedLabsFromStorage();
           renderAll();
         } catch (e) {}
@@ -11082,7 +11086,7 @@ var BIOMARKERS = [
           return null;
         }
 
-        function syncScannedLabsToDashboard(items) {
+        function syncScannedLabsToDashboard(items, skipCloudSave) {
           if (!state || !state.labCurrentValues || !Array.isArray(items)) return 0;
           var palette = ['#5B21B6', '#7C3AED', '#0284C7', '#0D9488', '#D97706', '#E11D48'];
           var synced = 0;
@@ -11131,7 +11135,7 @@ var BIOMARKERS = [
                 break;
               }
             }
-            saveState();
+            if (!skipCloudSave) saveState();
             renderAll();
           }
           return synced;
@@ -11443,7 +11447,7 @@ var BIOMARKERS = [
           syncScannedLabsToDashboard(currentScannedState.items.map(function (it) {
             var def = findBiomarkerDef(it.key);
             return def ? Object.assign({}, it, { label: def.name, explain: def.explain, min: def.min, optMin: def.optMin, optMax: def.optMax, max: def.max, direction: def.direction }) : it;
-          }));
+          }), true);
         }
         renderScannedLabsUI();
       })();
@@ -12783,7 +12787,7 @@ var BIOMARKERS = [
 
     
       // ====================================================================
-      // LIVE SUPABASE CLOUD SYNC CONTROLLER (/api/sync) — BI-DIRECTIONAL & RESPONSIVE
+      // LIVE SUPABASE CLOUD SYNC CONTROLLER (/api/sync) — ZERO CLOCK SKEW
       // ====================================================================
       (function initSupabaseCloudSync() {
         var isHttps = window.location && /^https?:/.test(window.location.protocol);
@@ -12792,6 +12796,7 @@ var BIOMARKERS = [
         var pushTimer = null;
         var isApplyingRemote = false;
         var isSyncingNow = false;
+        var hasUnsavedLocalEdit = false;
 
         function setSyncText(txt) {
           if (statusEl) statusEl.textContent = txt;
@@ -12828,8 +12833,9 @@ var BIOMARKERS = [
             }, 9000);
             var data = await res.json().catch(function () { return {}; });
             if (res.ok && data.ok) {
+              hasUnsavedLocalEdit = false;
               if (window.__ltStorage && data.updatedAt) {
-                window.__ltStorage.set('lior_tray_local_ts', data.updatedAt);
+                window.__ltStorage.set('lior_tray_cloud_ts', data.updatedAt);
               }
               var t = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
               setSyncText('🟢 מחובר ומסונכרן בענן (עודכן ב-' + t + ')');
@@ -12849,23 +12855,34 @@ var BIOMARKERS = [
 
         window.__scheduleCloudPush = function () {
           if (!isHttps || isApplyingRemote) return;
+          hasUnsavedLocalEdit = true;
           if (pushTimer) clearTimeout(pushTimer);
-          pushTimer = setTimeout(function () { pushTimer = null; pushToCloud(false); }, 700);
+          pushTimer = setTimeout(function () {
+            pushTimer = null;
+            pushToCloud(false);
+          }, 500);
         };
 
-        async function syncWithCloud(manualTrigger) {
+        async function pullFromCloud(manualTrigger) {
           if (!isHttps) {
             setSyncText('מצב מקומי — הסנכרון פועל אוטומטית באתר lior-tray.vercel.app');
             if (manualTrigger) notifyUser('הסנכרון החי פועל באתר lior-tray.vercel.app');
             return;
           }
+          // If user just clicked something and a push is pending, flush push first!
+          if (hasUnsavedLocalEdit && !manualTrigger) return;
           if (isSyncingNow && !manualTrigger) return;
+
           isSyncingNow = true;
           if (forceBtn && manualTrigger) {
             forceBtn.disabled = true;
             forceBtn.textContent = 'מסנכרן...';
           }
           try {
+            if (manualTrigger && hasUnsavedLocalEdit) {
+              await pushToCloud(true);
+              return;
+            }
             var res = await fetchWithAbort('/api/sync?_t=' + Date.now(), {
               method: 'GET',
               cache: 'no-store'
@@ -12879,36 +12896,25 @@ var BIOMARKERS = [
             }
 
             if (data.payload && data.updatedAt) {
-              var localTs = (window.__ltStorage ? window.__ltStorage.get('lior_tray_local_ts') : '') || '';
-              var remoteMs = new Date(data.updatedAt).getTime();
-              var localMs = localTs ? new Date(localTs).getTime() : 0;
-
-              if (!localTs || remoteMs > localMs + 800 || (typeof window.__isLocalStateEmpty === 'function' && window.__isLocalStateEmpty())) {
-                // Cloud is newer -> pull and immediately update UI on screen!
+              var lastCloudTs = (window.__ltStorage ? window.__ltStorage.get('lior_tray_cloud_ts') : '') || '';
+              if (manualTrigger || data.updatedAt !== lastCloudTs) {
                 isApplyingRemote = true;
                 try {
                   if (data.payload.mainStateRaw) window.__ltStorage.set('lior_tray_v9_clean_full', data.payload.mainStateRaw);
                   if (data.payload.customSuppsRaw) window.__ltStorage.set('lior_tray_custom_supps_v1', data.payload.customSuppsRaw);
                   if (data.payload.scannedLabsRaw) window.__ltStorage.set('lior_tray_scanned_labs_v1', data.payload.scannedLabsRaw);
                   if (data.payload.prevLabsRaw) window.__ltStorage.set('lior_tray_lab_prev_scan_v1', data.payload.prevLabsRaw);
-                  window.__ltStorage.set('lior_tray_local_ts', data.updatedAt);
+                  window.__ltStorage.set('lior_tray_cloud_ts', data.updatedAt);
                 } finally {
                   isApplyingRemote = false;
                 }
                 if (typeof window.__reloadStateFromStorageAndRender === 'function') {
                   window.__reloadStateFromStorageAndRender();
                 }
-                var t1 = new Date(data.updatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
-                setSyncText('🟢 מחובר ומסונכרן בענן (עודכן ב-' + t1 + ')');
-                if (manualTrigger) notifyUser('הנתונים עודכנו מהענן בהצלחה ✓');
-              } else if (manualTrigger && localMs > remoteMs + 800) {
-                // Local is newer -> push local changes to cloud!
-                await pushToCloud(true);
-              } else {
-                var t2 = new Date(data.updatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
-                setSyncText('🟢 מחובר ומסונכרן בענן (עדכון אחרון: ' + t2 + ')');
-                if (manualTrigger) notifyUser('המכשיר כבר מסונכרן לחלוטין עם הענן ✓');
               }
+              var t1 = new Date(data.updatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+              setSyncText('🟢 מחובר ומסונכרן בענן (עודכן ב-' + t1 + ')');
+              if (manualTrigger) notifyUser('הנתונים והאחוזים מסונכרנים בענן ✓');
             } else {
               await pushToCloud(manualTrigger);
             }
@@ -12928,18 +12934,19 @@ var BIOMARKERS = [
           forceBtn.addEventListener('click', function () {
             if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
             setSyncText('מסנכרן...');
-            syncWithCloud(true);
+            pullFromCloud(true);
           });
         }
 
-        setTimeout(function () { syncWithCloud(false); }, 180);
+        // Always pull immediately on startup, on tab/app resume, and every 12 seconds!
+        setTimeout(function () { pullFromCloud(false); }, 80);
         document.addEventListener('visibilitychange', function () {
-          if (document.visibilityState === 'visible') syncWithCloud(false);
+          if (document.visibilityState === 'visible') pullFromCloud(false);
         });
-        window.addEventListener('focus', function () { syncWithCloud(false); });
+        window.addEventListener('focus', function () { pullFromCloud(false); });
         setInterval(function () {
-          if (document.visibilityState === 'visible') syncWithCloud(false);
-        }, 20000);
+          if (document.visibilityState === 'visible') pullFromCloud(false);
+        }, 12000);
       })();
 
     </script>
