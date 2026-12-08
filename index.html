@@ -6285,6 +6285,7 @@
       }
 
       var toastTimer = null;
+      window.showToast = showToast;
       function showToast(msg) {
         var box = document.getElementById('toastContainer');
         var inner = document.getElementById('toastInner');
@@ -9687,6 +9688,17 @@
         renderChat();
       }
 
+      window.__reloadStateFromStorageAndRender = function () {
+        try {
+          var keepTab = (state && state.activeTab) ? state.activeTab : 'today';
+          if (typeof loadCustomSupplementsIntoProtocol === 'function') loadCustomSupplementsIntoProtocol();
+          loadState();
+          if (state) state.activeTab = keepTab;
+          if (typeof window.__reloadScannedLabsFromStorage === 'function') window.__reloadScannedLabsFromStorage();
+          renderAll();
+        } catch (e) {}
+      };
+
 
       // ====================================================================
       // VITAMIN EDITOR ACTIONS & CLEAN HOME MODE TOGGLE
@@ -11199,6 +11211,11 @@ var BIOMARKERS = [
           });
         });
 
+        window.__reloadScannedLabsFromStorage = function () {
+          loadPreviousLabSnapshot();
+          loadSavedScannedLabs();
+          renderScannedLabsUI();
+        };
         loadPreviousLabSnapshot();
         loadSavedScannedLabs();
         if (currentScannedState.items && currentScannedState.items.length > 0) {
@@ -12461,42 +12478,82 @@ var BIOMARKERS = [
         var desc = document.getElementById('pushNotifStatusDesc');
         if (!btn) return;
 
+        function notifyUser(msg) {
+          if (typeof window.showToast === 'function') window.showToast(msg);
+        }
+
         function refreshPushUI() {
           try {
             if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-              btn.textContent = 'התראות פעילות ✓';
-              if (desc) desc.textContent = 'מעולה — המכשיר מאושר לקבלת התראות דחיפה מהאפליקציה.';
+              btn.textContent = 'התראות פעילות — שלח בדיקה';
+              if (desc) desc.textContent = '🟢 המכשיר מאושר לקבלת התראות דחיפה. לחץ לשליחת התראת בדיקה.';
             } else if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
               btn.textContent = 'התראות חסומות בדפדפן';
-              if (desc) desc.textContent = 'יש לאשר התראות דרך הגדרות הטלפון ← התראות ← LIOR TRAY.';
+              if (desc) desc.textContent = 'יש לאשר התראות בהגדרות הטלפון ← התראות ← LIOR TRAY.';
+            } else {
+              btn.textContent = 'הפעל התראות לטלפון';
             }
           } catch (e) {}
         }
 
-        btn.addEventListener('click', function () {
+        btn.addEventListener('click', async function () {
           var isStandalone = (window.navigator && window.navigator.standalone) ||
             (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
           var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '');
 
-          if (isIOS && !isStandalone) {
-            if (typeof showToast === 'function') {
-              showToast('באייפון יש להוסיף קודם למסך הבית (שיתוף ← הוספה למסך הבית) ואז להפעיל התראות.');
+          // If already granted -> send a real 1-tap test push!
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            if (window.location && /^https?:/.test(window.location.protocol)) {
+              btn.disabled = true;
+              var origTxt = btn.textContent;
+              btn.textContent = 'שולח בדיקה...';
+              try {
+                var r = await fetch('/api/cron?test=1&_t=' + Date.now(), { cache: 'no-store' });
+                var d = await r.json().catch(function () { return {}; });
+                notifyUser(r.ok && d.ok ? 'התראת בדיקה נשלחה לטלפון ✓' : 'לא ניתן לשלוח בדיקה כרגע');
+              } catch (e) {
+                notifyUser('שגיאת חיבור בשליחת בדיקה');
+              } finally {
+                btn.disabled = false;
+                btn.textContent = origTxt;
+              }
+            } else {
+              notifyUser('התראות פעילות ✓ (בדיקת שרת פועלת באתר lior-tray.vercel.app)');
             }
             return;
           }
 
-          if (window.OneSignalDeferred) {
-            window.OneSignalDeferred.push(async function (OneSignal) {
-              try {
-                await OneSignal.Notifications.requestPermission();
-                refreshPushUI();
-                if (typeof showToast === 'function') showToast('בקשת אישור ההתראות נשלחה ✓');
-              } catch (e) {
-                if (typeof showToast === 'function') showToast('לא ניתן להפעיל התראות בדפדפן זה.');
-              }
-            });
-          } else if (typeof Notification !== 'undefined' && Notification.requestPermission) {
-            Notification.requestPermission().then(function () { refreshPushUI(); });
+          if (isIOS && !isStandalone) {
+            if (desc) desc.textContent = 'באייפון יש לשמור קודם למסך הבית (שיתוף ← הוספה למסך הבית) ולפתוח מהאייקון.';
+            notifyUser('באייפון יש לפתוח מהאייקון שעל מסך הבית כדי להפעיל התראות');
+            return;
+          }
+
+          if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
+            notifyUser('ההתראות חסומות בהגדרות המכשיר — יש לאשר אותן בהגדרות הדפדפן/טלפון');
+            return;
+          }
+
+          try {
+            if (window.OneSignalDeferred && window.location && window.location.protocol === 'https:') {
+              window.OneSignalDeferred.push(async function (OneSignal) {
+                try {
+                  await OneSignal.Notifications.requestPermission();
+                  refreshPushUI();
+                  notifyUser('בקשת אישור ההתראות נשלחה ✓');
+                } catch (e) {
+                  notifyUser('לא ניתן להפעיל התראות בדפדפן זה');
+                }
+              });
+            } else if (typeof Notification !== 'undefined' && Notification.requestPermission) {
+              await Notification.requestPermission();
+              refreshPushUI();
+              notifyUser(Notification.permission === 'granted' ? 'התראות הופעלו בהצלחה ✓' : 'ההתראות לא אושרו');
+            } else {
+              notifyUser('הדפדפן הנוכחי אינו תומך בהתראות דחיפה');
+            }
+          } catch (e) {
+            notifyUser('לא ניתן להפעיל התראות כרגע');
           }
         });
 
@@ -12505,7 +12562,7 @@ var BIOMARKERS = [
 
     
       // ====================================================================
-      // LIVE SUPABASE CLOUD SYNC CONTROLLER (/api/sync) — NEVER HANGS
+      // LIVE SUPABASE CLOUD SYNC CONTROLLER (/api/sync) — BI-DIRECTIONAL & RESPONSIVE
       // ====================================================================
       (function initSupabaseCloudSync() {
         var isHttps = window.location && /^https?:/.test(window.location.protocol);
@@ -12513,9 +12570,13 @@ var BIOMARKERS = [
         var forceBtn = document.getElementById('forceCloudSyncBtn');
         var pushTimer = null;
         var isApplyingRemote = false;
+        var isSyncingNow = false;
 
         function setSyncText(txt) {
           if (statusEl) statusEl.textContent = txt;
+        }
+        function notifyUser(msg) {
+          if (typeof window.showToast === 'function') window.showToast(msg);
         }
 
         function fetchWithAbort(url, opts, ms) {
@@ -12536,7 +12597,7 @@ var BIOMARKERS = [
           };
         }
 
-        async function pushToCloud() {
+        async function pushToCloud(showSuccessToast) {
           if (!isHttps || isApplyingRemote) return false;
           try {
             var res = await fetchWithAbort('/api/sync', {
@@ -12551,13 +12612,16 @@ var BIOMARKERS = [
               }
               var t = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
               setSyncText('🟢 מחובר ומסונכרן בענן (עודכן ב-' + t + ')');
+              if (showSuccessToast) notifyUser('הנתונים נשמרו וסונכרנו בענן ✓');
               return true;
             }
             var errMsg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + res.status);
             setSyncText('⚠️ שגיאת שמירה לענן: ' + errMsg);
+            if (showSuccessToast) notifyUser('שגיאת סנכרון: ' + errMsg);
             return false;
           } catch (e) {
             setSyncText('⚠️ לא ניתן להגיע לשרת הסנכרון כרגע (נשמר מקומית)');
+            if (showSuccessToast) notifyUser('אין חיבור זמני לשרת הסנכרון');
             return false;
           }
         }
@@ -12565,26 +12629,41 @@ var BIOMARKERS = [
         window.__scheduleCloudPush = function () {
           if (!isHttps || isApplyingRemote) return;
           if (pushTimer) clearTimeout(pushTimer);
-          pushTimer = setTimeout(pushToCloud, 1200);
+          pushTimer = setTimeout(function () { pushTimer = null; pushToCloud(false); }, 700);
         };
 
-        async function pullFromCloud(forceNotify) {
+        async function syncWithCloud(manualTrigger) {
           if (!isHttps) {
             setSyncText('מצב מקומי — הסנכרון פועל אוטומטית באתר lior-tray.vercel.app');
+            if (manualTrigger) notifyUser('הסנכרון החי פועל באתר lior-tray.vercel.app');
             return;
           }
+          if (isSyncingNow && !manualTrigger) return;
+          isSyncingNow = true;
+          if (forceBtn && manualTrigger) {
+            forceBtn.disabled = true;
+            forceBtn.textContent = 'מסנכרן...';
+          }
           try {
-            var res = await fetchWithAbort('/api/sync', { method: 'GET' }, 9000);
+            var res = await fetchWithAbort('/api/sync?_t=' + Date.now(), {
+              method: 'GET',
+              cache: 'no-store'
+            }, 9000);
             var data = await res.json().catch(function () { return {}; });
             if (!res.ok || !data.ok) {
               var msg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + res.status);
-              setSyncText('⚠️ סנכרון ממתין: ' + msg);
+              setSyncText('⚠️ שגיאת סנכרון: ' + msg);
+              if (manualTrigger) notifyUser('שגיאת סנכרון: ' + msg);
               return;
             }
 
             if (data.payload && data.updatedAt) {
               var localTs = (window.__ltStorage ? window.__ltStorage.get('lior_tray_local_ts') : '') || '';
-              if (!localTs || new Date(data.updatedAt).getTime() > new Date(localTs).getTime() + 1500) {
+              var remoteMs = new Date(data.updatedAt).getTime();
+              var localMs = localTs ? new Date(localTs).getTime() : 0;
+
+              if (!localTs || remoteMs > localMs + 800) {
+                // Cloud is newer -> pull and immediately update UI on screen!
                 isApplyingRemote = true;
                 try {
                   if (data.payload.mainStateRaw) window.__ltStorage.set('lior_tray_v9_clean_full', data.payload.mainStateRaw);
@@ -12595,31 +12674,51 @@ var BIOMARKERS = [
                 } finally {
                   isApplyingRemote = false;
                 }
-                if (forceNotify) {
-                  window.location.reload();
-                  return;
+                if (typeof window.__reloadStateFromStorageAndRender === 'function') {
+                  window.__reloadStateFromStorageAndRender();
                 }
+                var t1 = new Date(data.updatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+                setSyncText('🟢 מחובר ומסונכרן בענן (עודכן ב-' + t1 + ')');
+                if (manualTrigger) notifyUser('הנתונים עודכנו מהענן בהצלחה ✓');
+              } else if (manualTrigger && localMs > remoteMs + 800) {
+                // Local is newer -> push local changes to cloud!
+                await pushToCloud(true);
+              } else {
+                var t2 = new Date(data.updatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+                setSyncText('🟢 מחובר ומסונכרן בענן (עדכון אחרון: ' + t2 + ')');
+                if (manualTrigger) notifyUser('המכשיר כבר מסונכרן לחלוטין עם הענן ✓');
               }
-              var t = new Date(data.updatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
-              setSyncText('🟢 מחובר ומסונכרן בענן (עדכון אחרון: ' + t + ')');
-              if (forceNotify && typeof showToast === 'function') showToast('הנתונים מסונכרנים בענן ✓');
             } else {
-              var pushed = await pushToCloud();
-              if (pushed && forceNotify && typeof showToast === 'function') showToast('הנתונים גובו לענן בהצלחה ✓');
+              await pushToCloud(manualTrigger);
             }
           } catch (e) {
-            setSyncText('⚠️ אין חיבור זמני לענן — הנתונים נשמרים מקומית במכשיר');
+            setSyncText('⚠️ אין חיבור זמני לענן — הנתונים נשמרים מקומית');
+            if (manualTrigger) notifyUser('אין חיבור זמני לשרת הענן');
+          } finally {
+            isSyncingNow = false;
+            if (forceBtn && manualTrigger) {
+              forceBtn.disabled = false;
+              forceBtn.textContent = 'סנכרן עכשיו ↻';
+            }
           }
         }
 
         if (forceBtn) {
           forceBtn.addEventListener('click', function () {
+            if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
             setSyncText('מסנכרן...');
-            pullFromCloud(true);
+            syncWithCloud(true);
           });
         }
 
-        setTimeout(function () { pullFromCloud(false); }, 600);
+        setTimeout(function () { syncWithCloud(false); }, 180);
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') syncWithCloud(false);
+        });
+        window.addEventListener('focus', function () { syncWithCloud(false); });
+        setInterval(function () {
+          if (document.visibilityState === 'visible') syncWithCloud(false);
+        }, 20000);
       })();
 
     </script>
