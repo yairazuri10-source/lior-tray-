@@ -100,6 +100,32 @@ module.exports = async function handler(req, res) {
     });
   }
 
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+
+  // Instant custom message push from Yair: POST /api/cron { title, body }
+  if (req.method === 'POST') {
+    try {
+      const payload = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+      const msgBody = String(payload.body || '').trim();
+      const msgTitle = String(payload.title || 'הודעה מיאיר ❤️').trim();
+      if (!msgBody) {
+        return res.status(400).json({ ok: false, error: 'Missing message body' });
+      }
+      const sendRes = await sendOneSignalPush({
+        appId,
+        restKey,
+        title: msgTitle,
+        body: msgBody
+      });
+      return res.status(sendRes.ok ? 200 : sendRes.status).json({ ok: sendRes.ok, sent: true, onesignal: sendRes.data });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Push error' });
+    }
+  }
+
   // Instant test mode: /api/cron?test=1
   if (req.query && req.query.test === '1') {
     const testRes = await sendOneSignalPush({
