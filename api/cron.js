@@ -146,6 +146,24 @@ module.exports = async function handler(req, res) {
     return res.status(testRes.ok ? 200 : 502).json({ ok: testRes.ok, test: true });
   }
 
+  // Status for the app's settings screen: /api/cron?status=1 — app access code required
+  if (req.query && req.query.status === '1') {
+    if (!hasAppAccess(req)) return denied(res);
+    if (!supabaseUrl || !supabaseKey) return res.status(503).json({ ok: false, error: 'Missing Supabase credentials.' });
+    try {
+      const r = await fetch(`${supabaseUrl}/rest/v1/lior_tray_state?id=in.(lior_cron_heartbeat,lior_push_log)&select=id,payload`, { method: 'GET', headers });
+      const rows = await r.json().catch(() => []);
+      if (!r.ok) return res.status(502).json({ ok: false, error: 'Cloud read failed' });
+      const hb = (rows.find(x => x.id === 'lior_cron_heartbeat') || {}).payload || {};
+      const lg = (rows.find(x => x.id === 'lior_push_log') || {}).payload || {};
+      const il = getIsraelNow();
+      const sent = lg.dateKey === il.dateKey ? Object.keys(lg.sent || {}).length : 0;
+      return res.status(200).json({ ok: true, lastRunAt: hb.at || null, sentToday: sent });
+    } catch (e) {
+      return res.status(500).json({ ok: false, error: 'Status error' });
+    }
+  }
+
   // Scheduled run (cron-job.org / Vercel cron) — CRON_SECRET required once configured
   if (!hasCronAccess(req)) return denied(res);
 
@@ -181,6 +199,14 @@ module.exports = async function handler(req, res) {
     }
 
     const il = getIsraelNow();
+    // Heartbeat: lets the app show whether the scheduler is alive.
+    try {
+      await fetch(`${supabaseUrl}/rest/v1/lior_tray_state?on_conflict=id`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify([{ id: 'lior_cron_heartbeat', payload: { at: new Date().toISOString(), israelTime: il.timeStr }, updated_at: new Date().toISOString() }])
+      });
+    } catch (e) { console.warn('heartbeat failed', e && e.message); }
     // Quiet hours guard: 22:45 to 06:40 Israel time
     if (il.totalMinutes < 6 * 60 + 40 || il.totalMinutes > 22 * 60 + 45) {
       return res.status(200).json({ ok: true, israelTime: il.timeStr, quietHours: true, sentCount: 0 });
