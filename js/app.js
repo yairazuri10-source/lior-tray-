@@ -3290,6 +3290,34 @@
       '<p class="dr-foot">הדוח מבוסס על סימונים עצמיים באפליקציה ואינו מחליף ייעוץ רפואי.</p>';
   }
 
+  function doctorReportAsText() {
+    var box = document.getElementById('doctorReport');
+    if (!box) return '';
+    var out = [];
+    Array.prototype.forEach.call(box.children, function (el) {
+      var tag = el.tagName;
+      if (tag === 'H1') out.push('*' + el.textContent.trim() + '*');
+      else if (tag === 'H2') out.push('\n*' + el.textContent.trim() + '*');
+      else if (tag === 'TABLE') {
+        Array.prototype.forEach.call(el.querySelectorAll('tbody tr'), function (tr) {
+          out.push('• ' + Array.prototype.map.call(tr.children, function (td) { return td.textContent.trim(); }).filter(Boolean).join(' | '));
+        });
+      } else if (el.classList.contains('dr-kpis')) {
+        Array.prototype.forEach.call(el.children, function (k) { out.push('• ' + k.textContent.trim().replace(/\s+/g, ' ')); });
+      } else out.push(el.textContent.trim());
+    });
+    return out.join('\n');
+  }
+  function shareDoctorReport() {
+    buildDoctorReport(30);
+    var text = doctorReportAsText();
+    if (navigator.share) {
+      navigator.share({ title: 'דוח פרוטוקול', text: text }).catch(function (e) { if (e && e.name !== 'AbortError') console.warn('share', e); });
+    } else {
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    }
+  }
+
   function buildLiveProtocolForPrompt() {
     return supplementsData.slice().sort(function (a, b) { return (a.dueMinutes || 0) - (b.dueMinutes || 0); }).map(function (sp) {
       var parts = ['- ' + (sp.dueTimeStr || '') + ' ' + (sp.shortName || '') ];
@@ -6507,6 +6535,8 @@ var BIOMARKERS = [
     }
     var printProto = document.getElementById('printProtocolBtn');
     if (printProto) printProto.onclick = function () { window.print(); };
+    var docShareBtn = document.getElementById('doctorReportShareBtn');
+    if (docShareBtn) docShareBtn.onclick = shareDoctorReport;
     var docReportBtn = document.getElementById('doctorReportBtn');
     if (docReportBtn) docReportBtn.onclick = function () {
       buildDoctorReport(30);
