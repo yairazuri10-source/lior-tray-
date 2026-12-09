@@ -102,6 +102,12 @@
   <!-- OneSignal Web Push Notifications (Non-Blocking, Safe Offline) -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
+    // Offline support + push share one service worker (same file and scope OneSignal uses).
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/OneSignalSDKWorker.js', { scope: '/' }).catch(function () {});
+      });
+    }
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(async function (OneSignal) {
       try {
@@ -5054,7 +5060,7 @@
           syncNote = 'נוספו +' + amt + ' מים (' + todayObj.waterCount + '/' + state.waterGoal + ')';
           if (!silent) showToast(syncNote + ' 💧');
         } else if (action.type === 'add_shopping_item' && action.itemName) {
-          var cleanItem = String(action.itemName).trim();
+          var cleanItem = cleanUserText(action.itemName).trim().slice(0, 80);
           if (cleanItem) {
             var existingShop = state.shoppingList.find(function (x) { return x.name === cleanItem; });
             if (existingShop) {
@@ -5075,7 +5081,7 @@
             syncNote = 'נוסף לסל: ' + cleanItem;
             if (!silent) showToast(syncNote + ' 🛒');
           }
-        } else if (action.type === 'update_lab' && action.labKey && typeof action.amount === 'number' && !isNaN(action.amount)) {
+        } else if (action.type === 'update_lab' && action.labKey && typeof action.amount === 'number' && isFinite(action.amount) && action.amount >= 0 && action.amount < 100000) {
           var mDef = defaultLabMetrics.find(function (m) { return m.key === action.labKey; });
           if (mDef) {
             state.labCurrentValues[action.labKey] = action.amount;
@@ -5086,7 +5092,7 @@
             syncNote = 'עודכן ' + mDef.short + ': ' + action.amount + ' ' + mDef.unit;
             if (!silent) showToast(syncNote + ' 📊');
           }
-        } else if (action.type === 'log_mood' && action.mood) {
+        } else if (action.type === 'log_mood' && ['great', 'lowSugar', 'nausea', 'tired'].indexOf(action.mood) !== -1) {
           todayObj.mood = action.mood;
           saveState();
           renderAll();
@@ -5107,11 +5113,23 @@
           renderAll();
           syncNote = c > 0 ? ('נוספו ' + c + ' תוספים חסרים לסל') : 'כל המלאי תקין';
           if (!silent) showToast(syncNote + ' 🛒');
-        } else if (action.type === 'goto_tab' && action.tab) {
-          switchTab(action.tab);
+        } else if (action.type === 'goto_tab' && action.tab && KNOWN_TABS.indexOf(String(action.tab)) !== -1) {
+          switchTab(String(action.tab));
           syncNote = 'מעבר ללשונית';
         }
         return syncNote;
+      }
+
+      // The protocol as it is right now (custom supplements and personal times included).
+      function buildLiveProtocolForPrompt() {
+        return supplementsData.slice().sort(function (a, b) { return (a.dueMinutes || 0) - (b.dueMinutes || 0); }).map(function (sp) {
+          var parts = ['- ' + (sp.dueTimeStr || '') + ' ' + (sp.shortName || '') ];
+          if (sp.brand) parts.push(sp.brand);
+          if (sp.dose) parts.push(sp.dose);
+          var line = parts.join(' · ') + ' (pillId: ' + sp.id + ')';
+          if (sp.shortRule) line += ': ' + sp.shortRule;
+          return line;
+        }).join('\n');
       }
 
       function buildLiveContextSnapshot() {
@@ -5316,12 +5334,7 @@
           '- אם יש דגל אדום חריף (כאב חזה, קוצר נשימה, עילפון, חום גבוה מאוד) — הפנה מיידית לבדיקה רפואית.\n\n' +
           'התיק הרפואי והפרוטוקול של ליאור:\n' +
           '- נטייה לירידות סוכר (צומות ארוכים לא מתאימים לה ועלולים לגרום חולשה/סחרחורת) ורגישות לבחילה מאבץ על בטן ריקה.\n' +
-          '- 07:00 ברזל Thorne Iron Bisglycinate 25mg (pillId: supp_iron): קיבה ריקה עם מים ולימון/ויטמין C. הפרדה של שעתיים מקפה, תה, חלב, סויה, B12 ואבץ.\n' +
-          '- 08:30 ו-14:00 Jarrow Methyl B-12 & Folate 1000mcg/400mcg (pillId: supp_b12): שמירה במקום קריר ויבש (לא במקרר), פיצול לחצי בבוקר וחצי בצהריים עם ארוחה ללא חלב.\n' +
-          '- 12:30 (או בארוחת צהריים) פרוביוטיקה Saccharomyces Boulardii (pillId: supp_probiotic): שמר פרוביוטי מופרד מברזל הבוקר, עם מים בטמפרטורת החדר בלבד — ללא משקה חם/רותח.\n' +
-          '- 14:00 NOW Foods D3 & K2 1,000 IU / 45 mcg (pillId: supp_d3): חובה עם ארוחה שומנית (סלמון, אבוקדו, טחינה, שמן זית, חלמון).\n' +
-          '- 20:00 Swanson Zinc Picolinate 22mg (pillId: supp_zinc): מינון מתון ובטוח (לא פוגע במגנזיום), עם ארוחת ערב קלה ללא חלב וללא עודף סיבים, מופרד לחלוטין מברזל.\n' +
-          '- 22:00 Doctor\'s Best Magnesium Lysinate Glycinate 200mg (pillId: supp_magnesium): לפני שינה, מופרד שעתיים מאבץ, להרפיה, מניעת מיגרנות ושינה עמוקה.\n\n' +
+          buildLiveProtocolForPrompt() + '\n\n' +
           'סנכרון חי לאפליקציה (רק אם המשתמש מדווח על פעולה שבוצעה או מבקש לעדכן/להוסיף לקניות, צרף בסוף התשובה):\n' +
           '[[SYNC:{"type":"take_pill","pillId":"supp_iron"}]] | [[SYNC:{"type":"uncheck_pill","pillId":"supp_iron"}]] | [[SYNC:{"type":"add_water","amount":1}]] | [[SYNC:{"type":"add_shopping_item","itemName":"אבוקדו"}]] | [[SYNC:{"type":"update_lab","labKey":"ferritin","amount":38}]] | [[SYNC:{"type":"log_mood","mood":"lowSugar"}]] | [[SYNC:{"type":"goto_tab","tab":"recipes"}]]\n' +
           'ואם שאלת שאלת המשך קלינית, אפשר לצרף 2 אפשרויות מענה קצרות: [[CHIPS:["תשובה קצרה 1","תשובה קצרה 2"]]]\n\n' +
