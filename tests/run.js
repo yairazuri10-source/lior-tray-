@@ -1,0 +1,250 @@
+/* End-to-end checks for LIOR TRAY. Run with `npm test`.
+   Starts a static server, drives the app in Chromium (phone + desktop, light + dark),
+   and exits with code 1 if any check fails. External hosts are blocked so runs are deterministic. */
+const { chromium, devices } = require('playwright');
+const { createServer } = require('./serve');
+
+const KEY = 'lior_tray_v9_clean_full';
+const TABS = ['today', 'protocol', 'recipes', 'settings', 'config', 'matrix', 'reminders', 'assistant'];
+let failures = 0;
+function check(name, ok, extra) {
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  -> ' + JSON.stringify(extra)));
+  if (!ok) failures++;
+}
+
+async function openPage(browser, base, opts) {
+  opts = opts || {};
+  const device = opts.desktop ? { viewport: { width: 1280, height: 850 } } : devices['iPhone 13'];
+  const ctx = await browser.newContext(Object.assign({}, device, { colorScheme: opts.theme || 'light', serviceWorkers: opts.sw ? 'allow' : 'block' }));
+  await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', (d) => (opts.onDialog ? opts.onDialog(d) : d.dismiss()));
+  if (opts.onboarded !== false) await page.addInitScript(() => { try { localStorage.setItem('lior_tray_onboarded', '1'); } catch (e) {} });
+  if (opts.seed) {
+    await page.addInitScript((a) => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem(a.key, JSON.stringify(a.seed));
+    }, { key: KEY, seed: typeof opts.seed === 'function' ? opts.seed() : opts.seed });
+  }
+  return { ctx, page, errors };
+}
+const readState = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), KEY);
+
+async function main() {
+  const server = createServer();
+  await new Promise((r) => server.listen(0, r));
+  const base = 'http://localhost:' + server.address().port;
+  const browser = await chromium.launch();
+
+  // 1. Every tab renders without errors (phone + desktop, light + dark)
+  for (const theme of ['light', 'dark']) {
+    for (const desktop of [false, true]) {
+      const allErrors = [];
+      for (const tab of TABS) {
+        const { ctx, page, errors } = await openPage(browser, base, { theme, desktop });
+        await page.goto(base + '/#' + tab);
+        await page.waitForTimeout(500);
+        const visible = await page.evaluate((t) => !document.getElementById('tab-' + t).classList.contains('hidden'), tab);
+        if (!visible) allErrors.push('tab not visible: ' + tab);
+        allErrors.push.apply(allErrors, errors);
+        await ctx.close();
+      }
+      check('all tabs render (' + theme + ', ' + (desktop ? 'desktop' : 'phone') + ')', allErrors.length === 0, allErrors);
+    }
+  }
+
+  // 2. Marking a pill updates inventory, un-marking restores it
+  {
+    const { ctx, page, errors } = await openPage(browser, base, { seed: { pillInventory: { supp_d3: 55 } } });
+    await page.goto(base + '/');
+    await page.waitForTimeout(600);
+    const inv = () => readState(page).then((s) => s.pillInventory.supp_d3);
+    const before = await inv();
+    await page.evaluate(() => document.querySelector('[data-pill-toggle="supp_d3"]').click());
+    await page.waitForTimeout(200);
+    const after = await inv();
+    await page.evaluate(() => document.querySelector('[data-pill-toggle="supp_d3"]').click());
+    await page.waitForTimeout(200);
+    const restored = await inv();
+    check('pill check consumes and restores inventory', after === before - 1 && restored === before && !errors.length, { before, after, restored, errors });
+    await ctx.close();
+  }
+
+  // 3. Dangerous text in the shopping list never runs
+  {
+    const { ctx, page } = await openPage(browser, base, {
+      seed: { activeTab: 'recipes', recipesSubTab: 'shopping', shoppingList: [{ id: 'x', name: '<img src=x onerror="window.pwned()">חלב', cat: 'אחר', qty: 1, checked: false }] },
+    });
+    let fired = false;
+    await page.exposeFunction('pwned', () => { fired = true; });
+    await page.goto(base + '/');
+    await page.waitForTimeout(700);
+    const st = await readState(page);
+    check('XSS in shopping list is neutralised', !fired && !/[<>]/.test(st.shoppingList[0].name), { fired, name: st.shoppingList[0].name });
+    await ctx.close();
+  }
+
+  // 4. A stale day is archived to history and today starts empty
+  {
+    const old = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const { ctx, page } = await openPage(browser, base, {
+      seed: () => {
+        const days = {};
+        for (let i = 0; i < 7; i++) days[i] = { checkedSupplements: {}, checkedMeals: {}, waterCount: 0 };
+        days[new Date().getDay()] = { dateKey: new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), checkedSupplements: { supp_iron: true }, checkedMeals: {}, waterCount: 3 };
+        return { days };
+      },
+    });
+    await page.goto(base + '/');
+    await page.waitForTimeout(1200);
+    const st = await readState(page);
+    const today = new Date().getDay();
+    check('day rollover archives to history', st.history && st.history[old] && st.history[old].pills === 1 && Object.keys(st.days[today].checkedSupplements).length === 0, { history: st.history, today: st.days[today] });
+    await ctx.close();
+  }
+
+  // 5. A saved recipe search can no longer hide recipes; search, reset and random all behave
+  {
+    const { ctx, page, errors } = await openPage(browser, base, { seed: { activeTab: 'recipes', recipesSubTab: 'recipes', recipeSearch: 'פילה סלמון צרוב, בטטה ואבוקדו' } });
+    await page.goto(base + '/#recipes');
+    await page.waitForTimeout(800);
+    const n = () => page.evaluate(() => document.querySelectorAll('[data-recipe-card]').length);
+    const total = await n();
+    await page.fill('#recipeSearchInput', 'סלמון');
+    await page.waitForTimeout(200);
+    const filtered = await n();
+    const resetVisible = await page.isVisible('#recipeResetFiltersBtn');
+    await page.click('#recipeResetFiltersBtn');
+    await page.waitForTimeout(200);
+    const afterReset = await n();
+    await page.click('#randomRecipeBtn');
+    await page.waitForTimeout(300);
+    const afterRandom = await n();
+    check('recipes: all shown, filter visible and resettable', total === 14 && filtered >= 1 && filtered < 14 && resetVisible && afterReset === 14 && afterRandom === 14 && !errors.length, { total, filtered, resetVisible, afterReset, afterRandom, errors });
+    await ctx.close();
+  }
+
+  // 6. Access code: one prompt at most, case-insensitive, wrong code does not loop
+  for (const [answer, shouldWork] of [['Lior-TEST ', true], ['wrong', false]]) {
+    let prompts = 0, okHits = 0;
+    const { ctx, page } = await openPage(browser, base, { onDialog: (d) => { prompts++; d.accept(answer); } });
+    await ctx.route('**/api/**', (r) => {
+      if ((r.request().headers()['x-lior-key'] || '') === 'lior-test') { okHits++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); }
+      return r.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false}' });
+    });
+    await page.goto(base + '/');
+    await page.waitForTimeout(1500);
+    for (let i = 0; i < 4; i++) await page.evaluate(() => fetch('/api/sync'));
+    await page.waitForTimeout(300);
+    check('access code (' + answer.trim() + '): single prompt' + (shouldWork ? ', accepted' : ', no loop'), prompts === 1 && (shouldWork ? okHits > 0 : okHits === 0), { prompts, okHits });
+    await ctx.close();
+  }
+
+  // 7. First-run onboarding saves wake/sleep once
+  {
+    const { ctx, page, errors } = await openPage(browser, base, { onboarded: false });
+    await page.goto(base + '/');
+    await page.waitForTimeout(1200);
+    const shown = await page.isVisible('#onboardOverlay');
+    await page.fill('#onbWake', '06:30');
+    await page.fill('#onbSleep', '22:30');
+    for (let i = 0; i < 3; i++) { await page.click('#onbNextBtn'); await page.waitForTimeout(150); }
+    const st = await readState(page);
+    await page.reload();
+    await page.waitForTimeout(1000);
+    const again = await page.isVisible('#onboardOverlay');
+    check('onboarding: shown once, saves wake/sleep', shown && st.customSchedule && st.customSchedule.wakeTime === '06:30' && !again && !errors.length, { shown, schedule: st.customSchedule, again, errors });
+    await ctx.close();
+  }
+
+  // 8. Doctor report builds and is what prints
+  {
+    const { ctx, page, errors } = await openPage(browser, base, {});
+    await page.goto(base + '/#protocol');
+    await page.waitForTimeout(700);
+    await page.evaluate(() => { window.print = function () {}; });
+    await page.click('#doctorReportBtn');
+    await page.emulateMedia({ media: 'print' });
+    const r = await page.evaluate(() => {
+      const el = document.getElementById('doctorReport');
+      const visibleOthers = [...document.body.children].filter((e) => e !== el && getComputedStyle(e).display !== 'none' && e.tagName !== 'SCRIPT').length;
+      return { display: getComputedStyle(el).display, text: el.innerText, visibleOthers };
+    });
+    check('doctor report prints alone', r.display === 'block' && r.text.indexOf('סיכום פרוטוקול') !== -1 && r.visibleOthers === 0 && !errors.length, { r: { display: r.display, visibleOthers: r.visibleOthers }, errors });
+    await ctx.close();
+  }
+
+  // 9. Notification deep links
+  {
+    const { ctx, page, errors } = await openPage(browser, base, {});
+    await page.goto(base + '/?take=supp_zinc#today');
+    await page.waitForTimeout(1000);
+    const st = await readState(page);
+    const marked = st.days[new Date().getDay()].checkedSupplements.supp_zinc === true;
+    const cleaned = await page.evaluate(() => location.search === '');
+    check('deep link ?take marks the pill and cleans the URL', marked && cleaned && !errors.length, { marked, cleaned, errors });
+    await ctx.close();
+  }
+
+  // 10. Bottom nav, Back button and drawer
+  {
+    const { ctx, page, errors } = await openPage(browser, base, {});
+    await page.goto(base + '/');
+    await page.waitForTimeout(700);
+    await page.click('#bottomNav [data-tab="recipes"]');
+    await page.waitForTimeout(250);
+    await page.click('#bottomNav [data-tab="assistant"]');
+    await page.waitForTimeout(250);
+    await page.goBack();
+    await page.waitForTimeout(350);
+    const r = await page.evaluate(() => ({ hash: location.hash, recipes: !document.getElementById('tab-recipes').classList.contains('hidden'), current: (document.querySelector('#bottomNav [aria-current=page]') || {}).dataset && document.querySelector('#bottomNav [aria-current=page]').dataset.tab }));
+    await page.click('#bnavMoreBtn');
+    await page.waitForTimeout(350);
+    const drawer = await page.evaluate(() => document.getElementById('sideNavDrawer').classList.contains('open'));
+    check('navigation: Back works and drawer opens', r.hash === '#recipes' && r.recipes && r.current === 'recipes' && drawer && !errors.length, { r, drawer, errors });
+    await ctx.close();
+  }
+
+  // 11. Works offline after first load (service worker)
+  {
+    const { ctx, page } = await openPage(browser, base, { sw: true });
+    await page.goto(base + '/');
+    await page.waitForTimeout(600);
+    await page.evaluate(async () => { await navigator.serviceWorker.register('/OneSignalSDKWorker.js', { scope: '/' }); await navigator.serviceWorker.ready; });
+    await page.reload();
+    await page.waitForTimeout(800);
+    await ctx.setOffline(true);
+    await page.reload();
+    await page.waitForTimeout(1000);
+    const ok = await page.evaluate(() => !!document.getElementById('bottomNav') && document.title.indexOf('LIOR TRAY') !== -1);
+    check('app loads offline', ok, {});
+    await ctx.close();
+  }
+
+  // 12. Every button and link has an accessible name (all tabs, phone)
+  {
+    const missing = [];
+    for (const tab of TABS) {
+      const { ctx, page } = await openPage(browser, base, {});
+      await page.goto(base + '/#' + tab);
+      await page.waitForTimeout(600);
+      const bad = await page.evaluate(() => [...document.querySelectorAll('button, a[href], [role=button], input:not([type=hidden]), select, textarea')]
+        .filter((el) => el.offsetParent !== null || getComputedStyle(el).position === 'fixed')
+        .filter((el) => !((el.getAttribute('aria-label') || '').trim() || (el.textContent || '').trim() || (el.getAttribute('title') || '').trim() || (el.getAttribute('placeholder') || '').trim() || (el.id && document.querySelector('label[for="' + el.id + '"]')) || el.closest('label')))
+        .map((el) => (el.id ? '#' + el.id : el.tagName + '.' + String(el.className).slice(0, 40))));
+      bad.forEach((b) => missing.push(tab + ': ' + b));
+      await ctx.close();
+    }
+    check('controls have accessible names', missing.length === 0, missing.slice(0, 12));
+  }
+
+  await browser.close();
+  server.close();
+  console.log(failures ? '\n' + failures + ' check(s) FAILED' : '\nAll checks passed');
+  process.exit(failures ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });
