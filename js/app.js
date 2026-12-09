@@ -2372,6 +2372,22 @@
       '<p class="text-xs font-bold">' + (diff > 0 ? 'עלייה של ' : diff < 0 ? 'ירידה של ' : 'ללא שינוי ') + (diff ? '<bdi>' + Math.abs(diff) + ' ' + cleanUserText(selected.unit) + '</bdi>' : '') + ' מאז ' + fmt(first.d) + '</p>';
   }
 
+  /* Shows whether the server-side scheduler is alive and how many pushes went out today. */
+  function loadPushServerStatus() {
+    var el = document.getElementById('pushServerStatus');
+    if (!el || !/^https?:/.test(location.protocol)) return;
+    if (Date.now() - (loadPushServerStatus.__t || 0) < 60000) return;
+    loadPushServerStatus.__t = Date.now();
+    fetch('/api/cron?status=1&_t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) { el.textContent = ''; return; }
+      if (!d.lastRunAt) { el.textContent = 'השרת עדיין לא בדק תזכורות. בדקי את ההגדרה ב-cron-job.org.'; return; }
+      var mins = Math.max(0, Math.round((Date.now() - new Date(d.lastRunAt).getTime()) / 60000));
+      var ago = mins < 2 ? 'ממש עכשיו' : mins < 60 ? 'לפני ' + mins + ' דקות' : 'לפני ' + Math.round(mins / 60) + ' שעות';
+      var stale = mins > 45;
+      el.textContent = (stale ? '⚠️ ' : '✓ ') + 'השרת בדק תזכורות לאחרונה ' + ago + ' · נשלחו היום ' + d.sentToday + ' התראות' + (stale ? ' (הבדיקה האוטומטית נראית תקועה)' : '');
+    }).catch(function () { el.textContent = ''; });
+  }
+
   function renderSettingsAndCharts() {
     renderScheduleEditor();
     var metrics = getEnrichedLabMetrics();
@@ -2445,6 +2461,7 @@
       });
     }
 
+    loadPushServerStatus();
     // Lab Update Input
     var updLbl = document.getElementById('updateLabLabel');
     var updInp = document.getElementById('updateLabValInput');
