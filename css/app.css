@@ -3951,3 +3951,12 @@ body.dark-theme .adh-cal-nav { color: #DDD6FE; }
 .shop-del:hover, .shop-del:active { color: #E11D48; background: var(--danger-bg); }
 
 .wrap-text { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+
+/* REMINDERS: the "repeats daily" tag is a small chip, not a card */
+#remindersScheduleGrid .rounded-full.tray-card {
+  padding: 2px 10px !important;
+  min-height: 0 !important;
+  box-shadow: none !important;
+  font-size: 11px;
+  line-height: 1.6;
+}
