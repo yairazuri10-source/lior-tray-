@@ -282,6 +282,19 @@ async function main() {
     await ctx.close();
   }
 
+  // 15. Doctor report can be shared as WhatsApp-friendly text
+  {
+    const { ctx, page, errors } = await openPage(browser, base, {});
+    await page.addInitScript(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
+    await page.goto(base + '/#protocol');
+    await page.waitForTimeout(700);
+    await page.click('#doctorReportShareBtn');
+    await page.waitForTimeout(300);
+    const shared = await page.evaluate(() => window.__shared);
+    check('doctor report share sends readable text', shared && shared.text.indexOf('סיכום פרוטוקול') !== -1 && shared.text.indexOf('<') === -1 && shared.text.split('\n').length > 8 && !errors.length, { shared, errors });
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures ? '\n' + failures + ' check(s) FAILED' : '\nAll checks passed');
