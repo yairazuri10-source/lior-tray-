@@ -2542,17 +2542,6 @@ body.dark-theme .kpi-badge-amber  { background: rgba(245, 158, 11, 0.20); color:
   line-height: 1.55 !important;
 }
 
-/* Compact Missed Alert Banner: Clean single-row horizontal chips instead of towering wall */
-#tab-today.home-clean-mode #missedAlertChips {
-  flex-wrap: nowrap !important;
-  overflow-x: auto !important;
-  padding-bottom: 0.25rem;
-  -webkit-overflow-scrolling: touch;
-}
-#tab-today.home-clean-mode #missedAlertChips > * {
-  flex-shrink: 0 !important;
-}
-
 /* Crisp typography comfort on Home cards */
 #tab-today h3,
 #tab-today h4 {

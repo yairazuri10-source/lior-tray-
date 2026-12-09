@@ -1850,12 +1850,7 @@
       var DEFAULT_SUPPLEMENTS_SNAPSHOT = JSON.parse(JSON.stringify(supplementsData));
 
       function parseTimeToMinutesSafe(tStr) {
-        var parts = String(tStr || '08:00').split(':');
-        var h = parseInt(parts[0], 10);
-        var m = parseInt(parts[1], 10);
-        if (isNaN(h)) h = 8;
-        if (isNaN(m)) m = 0;
-        return h * 60 + m;
+        return parseTimeToMinutes(String(tStr || ''), 480);
       }
 
       /* Text that the user types (or that arrives through cloud sync) is rendered with innerHTML
@@ -2838,7 +2833,6 @@
       function saveState() {
         try {
           window.__ltStorage.set(STORAGE_KEY, JSON.stringify(state));
-          window.__ltStorage.set('lior_tray_local_ts', new Date().toISOString());
           if (typeof window.__scheduleCloudPush === 'function') window.__scheduleCloudPush();
         } catch (e) {
           // Ignore storage quota errors
@@ -6630,19 +6624,6 @@
         } catch (e) {}
       };
 
-      window.__isLocalStateEmpty = function () {
-        try {
-          if (!state || !state.days) return true;
-          for (var i = 0; i < 7; i++) {
-            var d = state.days[i];
-            if (!d) continue;
-            if (d.waterCount > 0) return false;
-            if (d.checkedSupplements && Object.keys(d.checkedSupplements).some(function (k) { return d.checkedSupplements[k]; })) return false;
-            if (d.checkedMeals && Object.keys(d.checkedMeals).some(function (k) { return d.checkedMeals[k]; })) return false;
-          }
-          return true;
-        } catch (e) { return false; }
-      };
 
 
       // ====================================================================
