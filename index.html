@@ -47,63 +47,29 @@
       };
     })();
 
-    /* LIOR TRAY — private API access.
-       Every same-origin call to /api/* carries the device's access code (x-lior-key).
-       If the server answers 401, the app asks for the code once, saves it and retries. */
+    /* LIOR TRAY — API access.
+       Calls from the app itself are recognised by the server (same-origin browser request), so nothing is asked.
+       A code saved earlier on this device is still sent, which keeps external tools working. */
     (function () {
       if (!window.fetch) return;
       var CODE_KEY = 'lior_tray_access_code';
       var nativeFetch = window.fetch.bind(window);
-      var pendingAsk = null;
-      var declinedThisSession = false;
-
+      function norm(v) { return String(v || '').replace(/\s+/g, '').toLowerCase(); }
       function isApiUrl(input) {
         var url = typeof input === 'string' ? input : (input && input.url) || '';
         try { var u = new URL(url, location.href); return u.origin === location.origin && u.pathname.indexOf('/api/') === 0; }
         catch (e) { return false; }
       }
-      function withCode(init) {
+      window.__ltSetAccessCode = function (v) { window.__ltStorage.set(CODE_KEY, norm(v)); };
+      window.fetch = function (input, init) {
+        if (!isApiUrl(input)) return nativeFetch(input, init);
         var code = norm(window.__ltStorage.get(CODE_KEY));
-        if (!code) return init;
+        if (!code) return nativeFetch(input, init);
         var o = Object.assign({}, init || {});
         var h = new Headers(o.headers || {});
         h.set('x-lior-key', code);
         o.headers = h;
-        return o;
-      }
-      function norm(v) { return String(v || '').replace(/\s+/g, '').toLowerCase(); }
-      // Ask at most once per app session. A wrong code is cleared and we stop asking until the next launch,
-      // so the prompt can never loop on every sync.
-      function askForCode() {
-        if (declinedThisSession) return Promise.resolve(false);
-        if (!pendingAsk) {
-          pendingAsk = new Promise(function (resolve) {
-            setTimeout(function () {
-              declinedThisSession = true;
-              var v = norm(window.prompt('קוד הגישה של האפליקציה (פעם אחת בלבד במכשיר הזה):', ''));
-              if (v) window.__ltStorage.set(CODE_KEY, v);
-              resolve(!!v);
-            }, 0);
-          });
-        }
-        return pendingAsk;
-      }
-      window.__ltSetAccessCode = function (v) { window.__ltStorage.set(CODE_KEY, norm(v)); };
-      window.fetch = function (input, init) {
-        if (!isApiUrl(input)) return nativeFetch(input, init);
-        return nativeFetch(input, withCode(init)).then(function (res) {
-          if (res.status !== 401) return res;
-          return askForCode().then(function (gotCode) {
-            if (!gotCode) return res;
-            return nativeFetch(input, withCode(init)).then(function (res2) {
-              if (res2.status === 401) {
-                window.__ltStorage.set(CODE_KEY, '');
-                if (typeof window.showToast === 'function') window.showToast('הקוד לא נכון. אפשר לנסות שוב בפתיחה הבאה של האפליקציה');
-              }
-              return res2;
-            });
-          });
-        });
+        return nativeFetch(input, o);
       };
     })();
   </script>

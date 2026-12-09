@@ -127,19 +127,40 @@ async function main() {
     await ctx.close();
   }
 
-  // 6. Access code: one prompt at most, case-insensitive, wrong code does not loop
-  for (const [answer, shouldWork] of [['Lior-TEST ', true], ['wrong', false]]) {
-    let prompts = 0, okHits = 0;
-    const { ctx, page } = await openPage(browser, base, { onDialog: (d) => { prompts++; d.accept(answer); } });
-    await ctx.route('**/api/**', (r) => {
-      if ((r.request().headers()['x-lior-key'] || '') === 'lior-test') { okHits++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); }
-      return r.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false}' });
-    });
+  // 6. No access-code prompt ever; the server accepts the app's own same-origin calls only
+  {
+    let prompts = 0, apiCalls = 0, keyHeaders = 0;
+    const { ctx, page } = await openPage(browser, base, { onDialog: (d) => { prompts++; d.dismiss(); } });
+    await ctx.route('**/api/**', (r) => { apiCalls++; if (r.request().headers()['x-lior-key']) keyHeaders++; return r.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false}' }); });
     await page.goto(base + '/');
     await page.waitForTimeout(1500);
-    for (let i = 0; i < 4; i++) await page.evaluate(() => fetch('/api/sync'));
+    for (let i = 0; i < 3; i++) await page.evaluate(() => fetch('/api/sync'));
     await page.waitForTimeout(300);
-    check('access code (' + answer.trim() + '): single prompt' + (shouldWork ? ', accepted' : ', no loop'), prompts === 1 && (shouldWork ? okHits > 0 : okHits === 0), { prompts, okHits });
+    process.env.APP_ACCESS_CODE = 'lior-test';
+    delete require.cache[require.resolve('../api/_lib/security')];
+    const sec = require('../api/_lib/security');
+    const ok = (h) => sec.hasAppAccess({ headers: h });
+    const server = ok({ 'sec-fetch-site': 'same-origin', origin: 'https://lior-tray.vercel.app' }) && ok({ 'sec-fetch-site': 'same-origin', referer: 'https://lior-tray.vercel.app/#today' }) &&
+      !ok({ 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' }) && !ok({ 'sec-fetch-site': 'same-origin', origin: 'https://evil.example' }) && !ok({}) && ok({ 'x-lior-key': 'Lior-Test' });
+    check('no access-code prompt; server trusts only the app itself or the code', prompts === 0 && apiCalls > 0 && keyHeaders === 0 && server, { prompts, apiCalls, keyHeaders, server });
+    await ctx.close();
+  }
+
+  // 6b. Header on phones shows all five actions inside the screen
+  for (const dev of ['iPhone SE', 'iPhone 13']) {
+    const ctx = await browser.newContext(Object.assign({}, devices[dev], { serviceWorkers: 'block' }));
+    await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
+    const page = await ctx.newPage();
+    await page.addInitScript(() => localStorage.setItem('lior_tray_onboarded', '1'));
+    await page.goto(base + '/');
+    await page.waitForTimeout(800);
+    const r = await page.evaluate(() => {
+      const ids = ['themeToggleBtn', 'soundToggleBtn', 'notifBellBtn', 'headerPctPill', 'headerStreakBtn'];
+      const boxes = ids.map((id) => { const e = document.getElementById(id); const b = e.getBoundingClientRect(); return { id, l: b.left, r: b.right, w: b.width, vis: getComputedStyle(e).display !== 'none' }; });
+      const overlap = boxes.some((a, i) => boxes.some((b, j) => i !== j && a.l < b.r - 1 && b.l < a.r - 1));
+      return { allVisible: boxes.every((b) => b.vis && b.w >= 36 && b.l >= 0 && b.r <= innerWidth), overlap, hscroll: document.documentElement.scrollWidth > innerWidth };
+    });
+    check('header shows all 5 actions on ' + dev, r.allVisible && !r.overlap && !r.hscroll, r);
     await ctx.close();
   }
 
