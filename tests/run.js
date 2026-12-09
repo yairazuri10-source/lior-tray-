@@ -295,6 +295,21 @@ async function main() {
     await ctx.close();
   }
 
+  // 16. Lab values are saved with dates and drawn as a history chart
+  {
+    const { ctx, page, errors } = await openPage(browser, base, { seed: { selectedLabMetric: 'ferritin', labHistory: { ferritin: [{ d: '2026-10-01', v: 15 }] } } });
+    await page.goto(base + '/#settings');
+    await page.waitForTimeout(800);
+    await page.fill('#updateLabValInput', '28');
+    await page.click('#saveLabValBtn');
+    await page.waitForTimeout(400);
+    const st = await readState(page);
+    const hasSvg = await page.evaluate(() => !!document.querySelector('#labHistoryBox svg'));
+    const text = await page.evaluate(() => document.getElementById('labHistoryBox').innerText);
+    check('lab history records dated points and draws a chart', st.labHistory.ferritin.length === 2 && st.labHistory.ferritin[1].v === 28 && hasSvg && /עלייה/.test(text) && !errors.length, { h: st.labHistory, hasSvg, text, errors });
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures ? '\n' + failures + ' check(s) FAILED' : '\nAll checks passed');
