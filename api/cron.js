@@ -207,6 +207,28 @@ module.exports = async function handler(req, res) {
         body: JSON.stringify([{ id: 'lior_cron_heartbeat', payload: { at: new Date().toISOString(), israelTime: il.timeStr }, updated_at: new Date().toISOString() }])
       });
     } catch (e) { console.warn('heartbeat failed', e && e.message); }
+    // Weekly server-side backup: on Sundays keep a dated copy of the main state, and keep only the latest 8.
+    if (il.dayIndex === 0 && mainRow && mainRow.payload) {
+      try {
+        const bid = `lior_backup_${il.dateKey}`;
+        const chk = await fetch(`${supabaseUrl}/rest/v1/lior_tray_state?id=eq.${bid}&select=id`, { method: 'GET', headers });
+        const have = await chk.json().catch(() => []);
+        if (chk.ok && Array.isArray(have) && have.length === 0) {
+          await fetch(`${supabaseUrl}/rest/v1/lior_tray_state?on_conflict=id`, {
+            method: 'POST',
+            headers: { ...headers, Prefer: 'resolution=merge-duplicates' },
+            body: JSON.stringify([{ id: bid, payload: mainRow.payload, updated_at: new Date().toISOString() }])
+          });
+          const listRes = await fetch(`${supabaseUrl}/rest/v1/lior_tray_state?id=like.lior_backup_*&select=id&order=id.desc`, { method: 'GET', headers });
+          const all = await listRes.json().catch(() => []);
+          if (listRes.ok && Array.isArray(all) && all.length > 8) {
+            for (const old of all.slice(8)) {
+              await fetch(`${supabaseUrl}/rest/v1/lior_tray_state?id=eq.${encodeURIComponent(old.id)}`, { method: 'DELETE', headers });
+            }
+          }
+        }
+      } catch (e) { console.warn('backup failed', e && e.message); }
+    }
     // Quiet hours guard: 22:45 to 06:40 Israel time
     if (il.totalMinutes < 6 * 60 + 40 || il.totalMinutes > 22 * 60 + 45) {
       return res.status(200).json({ ok: true, israelTime: il.timeStr, quietHours: true, sentCount: 0 });
