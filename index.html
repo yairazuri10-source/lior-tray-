@@ -677,7 +677,7 @@
         </div>
         <div class="tab-seg-2" data-seg-group="proto">
           <button type="button" data-seg-target="protoMainPanel" class="tab-seg-btn active">הפרוטוקול והכללים</button>
-          <button type="button" data-seg-target="protoChartPanel" class="tab-seg-btn">גרף התמדה שבועי</button>
+          <button type="button" data-seg-target="protoChartPanel" class="tab-seg-btn">התמדה ויומן</button>
         </div>
       </div>
 
@@ -772,6 +772,28 @@
           <div class="pointer-events-none absolute inset-x-4 top-8 border-t border-dashed border-[var(--border-strong)] opacity-60"></div>
           <div class="pointer-events-none absolute inset-x-4 top-1/2 border-t border-dashed border-[var(--border-strong)] opacity-60"></div>
           <div id="weeklyBarChart" class="relative z-10 grid grid-cols-7 gap-2.5 items-end h-44 pt-3"></div>
+        </div>
+
+        <!-- Monthly adherence calendar -->
+        <div class="adh-cal tray-elevated p-4 rounded-2xl space-y-3" aria-labelledby="adhCalTitle">
+          <div class="flex items-center justify-between gap-2">
+            <button id="adhCalPrev" type="button" class="adh-cal-nav" aria-label="החודש הקודם">›</button>
+            <div class="text-center">
+              <h3 id="adhCalTitle" class="text-base font-black">יומן התמדה</h3>
+              <p id="adhCalSummary" class="text-xs text-[var(--text-muted)] font-semibold"></p>
+            </div>
+            <button id="adhCalNext" type="button" class="adh-cal-nav" aria-label="החודש הבא">‹</button>
+          </div>
+          <div class="adh-cal-head grid grid-cols-7 gap-1.5 text-center" aria-hidden="true">
+            <span>א׳</span><span>ב׳</span><span>ג׳</span><span>ד׳</span><span>ה׳</span><span>ו׳</span><span>ש׳</span>
+          </div>
+          <div id="adhCalGrid" class="grid grid-cols-7 gap-1.5" role="grid"></div>
+          <div class="flex items-center justify-center gap-3 text-xs text-[var(--text-muted)] font-semibold" aria-hidden="true">
+            <span class="flex items-center gap-1"><i class="adh-swatch adh-l0"></i>לא סומן</span>
+            <span class="flex items-center gap-1"><i class="adh-swatch adh-l2"></i>חלקי</span>
+            <span class="flex items-center gap-1"><i class="adh-swatch adh-l4"></i>הכל</span>
+          </div>
+          <p id="adhCalDetail" class="text-sm font-semibold text-center min-h-[1.5em]" aria-live="polite"></p>
         </div>
       </div>
     </section>
@@ -5121,6 +5143,74 @@
       }
 
       // The protocol as it is right now (custom supplements and personal times included).
+      /* ---------- Monthly adherence calendar (protocol tab) ---------- */
+      var adhCalMonthOffset = 0;
+      function getDaySummaryForDate(dateKey) {
+        var total = supplementsData.length || 6;
+        for (var i = 0; i < 7; i++) {
+          var d = state.days[i];
+          if (d && d.dateKey === dateKey) {
+            var pills = Object.keys(d.checkedSupplements || {}).filter(function (k) { return d.checkedSupplements[k]; }).length;
+            return { pills: pills, total: total, water: d.waterCount || 0, mood: d.mood || null, live: true };
+          }
+        }
+        var h = state.history && state.history[dateKey];
+        if (h) return { pills: h.pills || 0, total: total, water: h.water || 0, mood: h.mood || null };
+        if (state.completedDates && typeof state.completedDates[dateKey] === 'number') return { pills: state.completedDates[dateKey], total: total, water: null, mood: null };
+        return null;
+      }
+      function renderAdherenceCalendar() {
+        var grid = document.getElementById('adhCalGrid');
+        if (!grid) return;
+        var il = getIsraelTimeInfo();
+        var todayKey = getIsraelDateKeyOffset(0);
+        var base = new Date(il.dateObj.getFullYear(), il.dateObj.getMonth() + adhCalMonthOffset, 1);
+        var year = base.getFullYear(), month = base.getMonth();
+        var daysInMonth = new Date(year, month + 1, 0).getDate();
+        var firstDow = base.getDay();
+        var title = document.getElementById('adhCalTitle');
+        if (title) title.textContent = base.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
+        var moodHe = { great: 'מעולה', lowSugar: 'ירידת סוכר', nausea: 'בחילה', tired: 'עייפות' };
+        var cells = [];
+        for (var e = 0; e < firstDow; e++) cells.push('<span class="adh-cell adh-empty" aria-hidden="true"></span>');
+        var tracked = 0, full = 0, sumPct = 0;
+        for (var dnum = 1; dnum <= daysInMonth; dnum++) {
+          var key = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(dnum).padStart(2, '0');
+          var sum = getDaySummaryForDate(key);
+          var isFuture = key > todayKey;
+          var level = 0, pct = 0;
+          if (sum && !isFuture) {
+            pct = Math.min(1, sum.pills / Math.max(1, sum.total));
+            level = pct === 0 ? 0 : pct < 0.34 ? 1 : pct < 0.67 ? 2 : pct < 1 ? 3 : 4;
+            if (sum.pills > 0) { tracked++; sumPct += pct; }
+            if (pct >= 1) full++;
+          }
+          var label = dnum + ' — ' + (isFuture ? 'עתידי' : sum ? (sum.pills + ' מתוך ' + sum.total + ' כדורים') : 'אין נתונים');
+          cells.push('<button type="button" class="adh-cell adh-l' + level + (key === todayKey ? ' adh-today' : '') + (isFuture ? ' adh-future' : '') + '" data-adh-date="' + key + '" aria-label="' + label + '"' + (isFuture ? ' disabled' : '') + '>' + dnum + '</button>');
+        }
+        grid.innerHTML = cells.join('');
+        var summary = document.getElementById('adhCalSummary');
+        if (summary) summary.textContent = tracked ? ((full === 1 ? 'יום מלא אחד' : full + ' ימים מלאים') + ' · ממוצע ' + Math.round((sumPct / tracked) * 100) + '% בימים שסומנו') : 'עוד אין סימונים בחודש הזה';
+        var detail = document.getElementById('adhCalDetail');
+        grid.querySelectorAll('[data-adh-date]').forEach(function (btn) {
+          btn.onclick = function () {
+            var k = btn.getAttribute('data-adh-date');
+            var sm = getDaySummaryForDate(k);
+            var dd = new Date(k + 'T12:00:00');
+            var head = dd.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric' });
+            if (!detail) return;
+            if (!sm) { detail.textContent = head + ': לא נרשמו נתונים'; return; }
+            var bits = [sm.pills + '/' + sm.total + ' כדורים'];
+            if (sm.water != null) bits.push(sm.water + ' כוסות מים');
+            if (sm.mood) bits.push(moodHe[sm.mood] || sm.mood);
+            detail.textContent = head + ': ' + bits.join(' · ');
+          };
+        });
+        var prev = document.getElementById('adhCalPrev'), next = document.getElementById('adhCalNext');
+        if (prev) prev.onclick = function () { adhCalMonthOffset--; if (detail) detail.textContent = ''; renderAdherenceCalendar(); };
+        if (next) { next.disabled = adhCalMonthOffset >= 0; next.onclick = function () { if (adhCalMonthOffset < 0) { adhCalMonthOffset++; if (detail) detail.textContent = ''; renderAdherenceCalendar(); } }; }
+      }
+
       function buildLiveProtocolForPrompt() {
         return supplementsData.slice().sort(function (a, b) { return (a.dueMinutes || 0) - (b.dueMinutes || 0); }).map(function (sp) {
           var parts = ['- ' + (sp.dueTimeStr || '') + ' ' + (sp.shortName || '') ];
@@ -6338,6 +6428,7 @@
         renderPillTray();
         renderStations();
         renderProtocolTab();
+        renderAdherenceCalendar();
         renderRecipesTab();
         renderShoppingList();
         renderSettingsAndCharts();

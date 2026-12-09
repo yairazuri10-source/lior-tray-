@@ -3778,3 +3778,27 @@ html body .pill-qf-btn, html body .rec-filter-btn { min-height: 40px !important;
 
 /* Clean home mode keeps the dose visible — it is safety information. */
 html body #tab-today.home-clean-mode #pillTrayGrid .pill-card-shell p.pill-dose-line { display: block !important; }
+
+/* ---------- Monthly adherence calendar ---------- */
+.adh-cal-head span { font-size: var(--fs-2xs); font-weight: 800; color: var(--text-muted); }
+.adh-cell {
+  aspect-ratio: 1 / 1; min-height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  font-size: var(--fs-xs); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-main);
+  border: 1px solid var(--border-subtle); background: var(--bg-card);
+}
+.adh-empty { border: 0; background: transparent; }
+.adh-l1 { background: rgba(124, 58, 237, 0.14); }
+.adh-l2 { background: rgba(124, 58, 237, 0.32); }
+.adh-l3 { background: rgba(124, 58, 237, 0.55); color: #fff; }
+.adh-l4 { background: #5B21B6; color: #fff; border-color: #5B21B6; }
+.adh-today { outline: 2px solid var(--brand-mid); outline-offset: 2px; }
+.adh-future { opacity: 0.4; }
+.adh-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 4px; border: 1px solid var(--border-subtle); }
+.adh-swatch.adh-l0 { background: var(--bg-card); }
+.adh-cal-nav { min-width: var(--tap); min-height: var(--tap); border-radius: 12px; font-size: 22px; font-weight: 900; color: var(--brand); border: 1px solid var(--border-subtle); background: var(--bg-card); }
+.adh-cal-nav:disabled { opacity: 0.35; }
+body.dark-theme .adh-l1 { background: rgba(167, 139, 250, 0.16); }
+body.dark-theme .adh-l2 { background: rgba(167, 139, 250, 0.32); }
+body.dark-theme .adh-l3 { background: rgba(167, 139, 250, 0.55); color: #120E1E; }
+body.dark-theme .adh-l4 { background: #C4B5FD; color: #120E1E; border-color: #C4B5FD; }
+body.dark-theme .adh-cal-nav { color: #DDD6FE; }
