@@ -2,11 +2,17 @@
 // Self-healing Gemini proxy: tries gemini-3.5-flash-lite first, then auto-discovers
 // any available Flash model from Google's /v1beta/models list so it NEVER breaks with 404.
 
+const { applyCors, hasAppAccess, denied, parseJsonBody } = require('./_lib/security');
+
 let cachedWorkingModel = null;
+
+// Only these Gemini request fields are forwarded from the app.
+const ALLOWED_FIELDS = ['contents', 'systemInstruction', 'generationConfig', 'safetySettings'];
+const MAX_BODY = 4 * 1024 * 1024;
 
 async function callModel(modelName, apiKey, payload) {
   const cleanModel = modelName.replace(/^models\//, '');
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent`;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), 14000) : null;
   try {
@@ -29,7 +35,7 @@ async function callModel(modelName, apiKey, payload) {
 async function discoverFlashModels(apiKey) {
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      'https://generativelanguage.googleapis.com/v1beta/models',
       { headers: { 'x-goog-api-key': apiKey } }
     );
     const data = await res.json().catch(() => ({}));
@@ -51,15 +57,12 @@ async function discoverFlashModels(apiKey) {
 }
 
 module.exports = async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (applyCors(req, res, 'GET, POST, OPTIONS')) return;
+  if (!hasAppAccess(req)) return denied(res);
 
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
-    return res.status(503).json({ ok: false, error: 'GEMINI_API_KEY is missing in Vercel Environment Variables.' });
+    return res.status(503).json({ ok: false, error: 'AI is not configured on the server.' });
   }
 
   // Diagnostic endpoint: /api/gemini?diag=1
@@ -90,8 +93,10 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const payload = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-    if (!payload || !payload.contents) {
+    const raw = parseJsonBody(req, MAX_BODY);
+    const payload = {};
+    for (const k of ALLOWED_FIELDS) if (raw[k] !== undefined) payload[k] = raw[k];
+    if (!Array.isArray(payload.contents) || payload.contents.length === 0) {
       return res.status(400).json({ error: 'Missing contents payload' });
     }
 
@@ -130,6 +135,6 @@ module.exports = async function handler(req, res) {
 
     return res.status(lastStatus).json(lastError || { error: 'No working Gemini model found for this key.' });
   } catch (err) {
-    return res.status(500).json({ error: err && err.message ? err.message : 'Server error' });
+    return res.status(err && err.status ? err.status : 500).json({ error: 'Server error' });
   }
 };

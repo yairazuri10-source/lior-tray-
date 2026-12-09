@@ -1,45 +1,38 @@
-// Vercel Serverless Function — Save as api/sync.js in your lior-tray- GitHub repo
-// Uses existing SUPABASE_URL and SUPABASE_ANON_KEY in Vercel Environment Variables
+// LIOR TRAY — cloud sync (Supabase table lior_tray_state, row "lior_main").
+// GET  → { ok, payload, updatedAt }
+// POST { payload, baseUpdatedAt? } → { ok, updatedAt }
+//   When baseUpdatedAt is sent and the cloud copy is newer, the write is
+//   rejected with 409 + the newer cloud copy, so an outdated device never
+//   overwrites fresher data.
+
+const { applyCors, hasAppAccess, denied, parseJsonBody, supabaseConfig } = require('./_lib/security');
+
+const MAX_BODY = 2 * 1024 * 1024;
 
 module.exports = async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (applyCors(req, res, 'GET, POST, OPTIONS')) return;
+  if (!hasAppAccess(req)) return denied(res);
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+  const supa = supabaseConfig();
+  if (!supa.url || !supa.key) {
+    return res.status(503).json({ ok: false, error: 'Cloud sync is not configured on the server.' });
   }
+  const tableUrl = `${supa.url}/rest/v1/lior_tray_state`;
 
-  const rawSupaUrl = (process.env.SUPABASE_URL || '').trim();
-  let supabaseUrl = rawSupaUrl.replace(/\/+$/, '');
-  try { supabaseUrl = new URL(rawSupaUrl).origin; } catch (e) {}
-  const supabaseKey = (process.env.SUPABASE_ANON_KEY || '').trim();
-
-  if (!supabaseUrl || !supabaseKey) {
-    return res.status(503).json({
-      ok: false,
-      error: 'SUPABASE_URL or SUPABASE_ANON_KEY missing in Vercel Environment Variables.'
-    });
+  async function readRow() {
+    const r = await fetch(`${tableUrl}?id=eq.lior_main&select=payload,updated_at`, { headers: supa.headers });
+    const rows = await r.json().catch(() => []);
+    if (!r.ok) {
+      const e = new Error('Cloud read failed');
+      e.status = r.status;
+      throw e;
+    }
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
   }
-
-  const tableUrl = `${supabaseUrl}/rest/v1/lior_tray_state`;
-  const headers = {
-    apikey: supabaseKey,
-    Authorization: `Bearer ${supabaseKey}`,
-    'Content-Type': 'application/json'
-  };
 
   try {
     if (req.method === 'GET') {
-      const r = await fetch(`${tableUrl}?id=eq.lior_main&select=payload,updated_at`, {
-        method: 'GET',
-        headers
-      });
-      const rows = await r.json().catch(() => []);
-      if (!r.ok) {
-        return res.status(r.status).json({ ok: false, error: rows });
-      }
-      const row = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+      const row = await readRow();
       return res.status(200).json({
         ok: true,
         payload: row ? row.payload : null,
@@ -48,34 +41,39 @@ module.exports = async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
-      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-      if (!body || !body.payload) {
+      const body = parseJsonBody(req, MAX_BODY);
+      const payload = body.payload;
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
         return res.status(400).json({ ok: false, error: 'Missing payload' });
+      }
+
+      if (body.baseUpdatedAt) {
+        const row = await readRow();
+        if (row && row.updated_at && Date.parse(row.updated_at) > Date.parse(body.baseUpdatedAt)) {
+          return res.status(409).json({
+            ok: false,
+            conflict: true,
+            payload: row.payload,
+            updatedAt: row.updated_at
+          });
+        }
       }
 
       const nowIso = new Date().toISOString();
       const r = await fetch(`${tableUrl}?on_conflict=id`, {
         method: 'POST',
-        headers: {
-          ...headers,
-          Prefer: 'resolution=merge-duplicates,return=representation'
-        },
-        body: JSON.stringify([{
-          id: 'lior_main',
-          payload: body.payload,
-          updated_at: nowIso
-        }])
+        headers: { ...supa.headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ id: 'lior_main', payload, updated_at: nowIso }])
       });
-
-      const saved = await r.json().catch(() => ({}));
       if (!r.ok) {
-        return res.status(r.status).json({ ok: false, error: saved });
+        return res.status(502).json({ ok: false, error: 'Cloud write failed' });
       }
       return res.status(200).json({ ok: true, updatedAt: nowIso });
     }
 
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Sync server error' });
+    const status = err && err.status ? err.status : 500;
+    return res.status(status).json({ ok: false, error: (err && err.message) || 'Sync server error' });
   }
 };

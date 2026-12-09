@@ -9,6 +9,8 @@
 //  6. Warm Encouraging Evening Summary (21:30)
 //  7. Quiet hours guard (no notifications 22:45-06:40 Israel time) & ?test=1 live test
 
+const { applyCors, hasAppAccess, hasCronAccess, denied, parseJsonBody, supabaseConfig } = require('./_lib/security');
+
 const DEFAULT_SUPPS = [
   { id: 'supp_iron', shortName: 'ברזל ביסגליצינאט', dueTimeStr: '07:00', shortRule: 'על קיבה ריקה עם מים ולימון (שעתיים הפרדה מקפה/חלב)' },
   { id: 'supp_b12', shortName: 'B12 + פולאט', dueTimeStr: '08:30', shortRule: 'עם ארוחת בוקר ללא חלב' },
@@ -85,67 +87,58 @@ async function sendOneSignalPush({ appId, restKey, title, body }) {
 }
 
 module.exports = async function handler(req, res) {
-  const rawSupaUrl = (process.env.SUPABASE_URL || '').trim();
-  let supabaseUrl = rawSupaUrl.replace(/\/+$/, '');
-  try { supabaseUrl = new URL(rawSupaUrl).origin; } catch (e) {}
+  if (applyCors(req, res, 'GET, POST, OPTIONS')) return;
 
-  const supabaseKey = (process.env.SUPABASE_ANON_KEY || '').trim();
+  const supa = supabaseConfig();
+  const supabaseUrl = supa.url;
+  const supabaseKey = supa.key;
+  const headers = supa.headers;
   const appId = (process.env.ONESIGNAL_APP_ID || '193f21fd-5c25-4ab8-935a-a984ecc03539').trim();
   const restKey = (process.env.ONESIGNAL_REST_API_KEY || '').trim();
 
   if (!restKey) {
-    return res.status(503).json({
-      ok: false,
-      error: 'Missing ONESIGNAL_REST_API_KEY in Vercel Environment Variables.'
-    });
+    return res.status(503).json({ ok: false, error: 'Push is not configured on the server.' });
   }
 
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') return res.status(200).end();
-
-  // Instant custom message push from Yair: POST /api/cron { title, body }
+  // Instant custom message push from Yair: POST /api/cron { title, body } — app access code required
   if (req.method === 'POST') {
+    if (!hasAppAccess(req)) return denied(res);
     try {
-      const payload = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
-      const msgBody = String(payload.body || '').trim();
-      const msgTitle = String(payload.title || 'הודעה מיאיר ❤️').trim();
+      const payload = parseJsonBody(req, 8 * 1024);
+      const msgBody = String(payload.body || '').trim().slice(0, 500);
+      const msgTitle = String(payload.title || 'הודעה מיאיר ❤️').trim().slice(0, 80);
       if (!msgBody) {
         return res.status(400).json({ ok: false, error: 'Missing message body' });
       }
-      const sendRes = await sendOneSignalPush({
-        appId,
-        restKey,
-        title: msgTitle,
-        body: msgBody
-      });
-      return res.status(sendRes.ok ? 200 : sendRes.status).json({ ok: sendRes.ok, sent: true, onesignal: sendRes.data });
+      const sendRes = await sendOneSignalPush({ appId, restKey, title: msgTitle, body: msgBody });
+      return res.status(sendRes.ok ? 200 : 502).json({ ok: sendRes.ok, sent: sendRes.ok });
     } catch (err) {
-      return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Push error' });
+      return res.status(err && err.status ? err.status : 500).json({ ok: false, error: 'Push error' });
     }
   }
 
-  // Instant test mode: /api/cron?test=1
+  if (req.method !== 'GET') {
+    return res.status(405).json({ ok: false, error: 'Method not allowed' });
+  }
+
+  // Instant test mode: /api/cron?test=1 — app access code required
   if (req.query && req.query.test === '1') {
+    if (!hasAppAccess(req)) return denied(res);
     const testRes = await sendOneSignalPush({
       appId,
       restKey,
       title: 'LIOR TRAY — בדיקת התראה ✓',
       body: 'התראות הפוש מחוברות ועובדות בזמן אמת!'
     });
-    return res.status(testRes.ok ? 200 : testRes.status).json({ ok: testRes.ok, test: true, onesignal: testRes.data });
+    return res.status(testRes.ok ? 200 : 502).json({ ok: testRes.ok, test: true });
   }
+
+  // Scheduled run (cron-job.org / Vercel cron) — CRON_SECRET required once configured
+  if (!hasCronAccess(req)) return denied(res);
 
   if (!supabaseUrl || !supabaseKey) {
     return res.status(503).json({ ok: false, error: 'Missing Supabase credentials.' });
   }
-
-  const headers = {
-    apikey: supabaseKey,
-    Authorization: `Bearer ${supabaseKey}`,
-    'Content-Type': 'application/json'
-  };
 
   try {
     const r = await fetch(
@@ -154,7 +147,7 @@ module.exports = async function handler(req, res) {
     );
     const rows = await r.json().catch(() => []);
     if (!r.ok) {
-      return res.status(r.status).json({ ok: false, error: rows });
+      return res.status(502).json({ ok: false, error: 'Cloud read failed' });
     }
 
     const mainRow = (rows || []).find(x => x.id === 'lior_main');
@@ -187,7 +180,9 @@ module.exports = async function handler(req, res) {
     if (!sentLog.sent) sentLog.sent = {};
     if (typeof sentLog.lastSummaryMin !== 'number') sentLog.lastSummaryMin = -999;
 
-    const dayObj = (state.days && state.days[il.dayIndex]) ? state.days[il.dayIndex] : {};
+    // A weekday slot only counts when it belongs to today's date (older slots are last week's data).
+    const rawDay = (state.days && state.days[il.dayIndex]) ? state.days[il.dayIndex] : {};
+    const dayObj = (!rawDay.dateKey || rawDay.dateKey === il.dateKey) ? rawDay : {};
     const checkedSupps = dayObj.checkedSupplements || {};
     const checkedMeals = dayObj.checkedMeals || {};
     const customSched = state.customSchedule || {};
@@ -406,6 +401,6 @@ module.exports = async function handler(req, res) {
       sentNow
     });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Cron error' });
+    return res.status(500).json({ ok: false, error: 'Cron error' });
   }
 };

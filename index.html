@@ -45,6 +45,57 @@
         }
       };
     })();
+
+    /* LIOR TRAY — private API access.
+       Every same-origin call to /api/* carries the device's access code (x-lior-key).
+       If the server answers 401, the app asks for the code once, saves it and retries. */
+    (function () {
+      if (!window.fetch) return;
+      var CODE_KEY = 'lior_tray_access_code';
+      var nativeFetch = window.fetch.bind(window);
+      var pendingAsk = null;
+      var declinedThisSession = false;
+
+      function isApiUrl(input) {
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        try { var u = new URL(url, location.href); return u.origin === location.origin && u.pathname.indexOf('/api/') === 0; }
+        catch (e) { return false; }
+      }
+      function withCode(init) {
+        var code = window.__ltStorage.get(CODE_KEY);
+        if (!code) return init;
+        var o = Object.assign({}, init || {});
+        var h = new Headers(o.headers || {});
+        h.set('x-lior-key', code);
+        o.headers = h;
+        return o;
+      }
+      function askForCode() {
+        if (declinedThisSession) return Promise.resolve(false);
+        if (!pendingAsk) {
+          pendingAsk = new Promise(function (resolve) {
+            setTimeout(function () {
+              var v = window.prompt('כדי לסנכרן ולשלוח התראות צריך את קוד הגישה של האפליקציה (פעם אחת בכל מכשיר):', '');
+              v = (v || '').trim();
+              if (v) window.__ltStorage.set(CODE_KEY, v); else declinedThisSession = true;
+              pendingAsk = null;
+              resolve(!!v);
+            }, 0);
+          });
+        }
+        return pendingAsk;
+      }
+      window.__ltSetAccessCode = function (v) { window.__ltStorage.set(CODE_KEY, String(v || '').trim()); };
+      window.fetch = function (input, init) {
+        if (!isApiUrl(input)) return nativeFetch(input, init);
+        return nativeFetch(input, withCode(init)).then(function (res) {
+          if (res.status !== 401) return res;
+          return askForCode().then(function (gotCode) {
+            return gotCode ? nativeFetch(input, withCode(init)) : res;
+          });
+        });
+      };
+    })();
   </script>
   <style>
 
@@ -5373,6 +5424,21 @@
         return h * 60 + m;
       }
 
+      /* Text that the user types (or that arrives through cloud sync) is rendered with innerHTML
+         in many places. Neutralise markup characters once, at the data boundary. */
+      function cleanUserText(v) {
+        return String(v == null ? '' : v).replace(/[<>]/g, '').replace(/"/g, '״').replace(/`/g, "'");
+      }
+      function sanitizeDeep(v, depth) {
+        depth = depth || 0;
+        if (depth > 6 || v == null) return v;
+        if (typeof v === 'string') return cleanUserText(v);
+        if (Array.isArray(v)) { for (var i = 0; i < v.length; i++) v[i] = sanitizeDeep(v[i], depth + 1); return v; }
+        if (typeof v === 'object') { Object.keys(v).forEach(function (k) { v[k] = sanitizeDeep(v[k], depth + 1); }); return v; }
+        return v;
+      }
+      window.__ltSanitizeDeep = sanitizeDeep;
+
       function loadCustomSupplementsIntoProtocol() {
         try {
           var raw = window.__ltStorage ? window.__ltStorage.get(CUSTOM_SUPPS_STORAGE_KEY) : null;
@@ -5381,6 +5447,7 @@
           if (Array.isArray(parsed) && parsed.length > 0) {
             supplementsData.length = 0;
             parsed.forEach(function (item) {
+              sanitizeDeep(item);
               item.dueMinutes = parseTimeToMinutesSafe(item.dueTimeStr);
               supplementsData.push(item);
             });
@@ -6167,8 +6234,9 @@
       /* ======================================================================
          3. STATE MANAGEMENT (PERSISTENT LOCALSTORAGE)
          ====================================================================== */
-      function createEmptyDay() {
+      function createEmptyDay(dateKey) {
         return {
+          dateKey: dateKey || null,
           checkedSupplements: {},
           checkedMeals: {},
           b12Halves: { morning: false, noon: false },
@@ -6183,7 +6251,7 @@
       function buildDefaultState() {
         var il = getIsraelTimeInfo();
         var days = {};
-        for (var i = 0; i < 7; i++) days[i] = createEmptyDay();
+        for (var i = 0; i < 7; i++) days[i] = createEmptyDay(getDateKeyForWeekDayIndex(i));
 
         return {
           activeTab: 'today',
@@ -6250,6 +6318,9 @@
               state.customSchedule = Object.assign({}, DEFAULT_CUSTOM_SCHEDULE, state.customSchedule);
             }
             if (!Array.isArray(state.shoppingList)) state.shoppingList = def.shoppingList;
+            sanitizeDeep(state.shoppingList);
+            if (state.yairDailyNote) state.yairDailyNote = cleanUserText(state.yairDailyNote);
+            if (state.history) sanitizeDeep(state.history);
             if (!state.shoppingCatFilter) state.shoppingCatFilter = 'all';
             if (!Array.isArray(state.favoriteRecipes)) state.favoriteRecipes = def.favoriteRecipes;
             if (!Array.isArray(state.expandedRecipeIds)) state.expandedRecipeIds = [];
@@ -6260,6 +6331,68 @@
         } catch (e) {
           state = buildDefaultState();
         }
+        if (rolloverWeekDays()) saveLocalUiOnly();
+      }
+
+      /* Single source of truth for marking a supplement taken / not taken.
+         Keeps the iron timer, B12 halves and the bottle inventory consistent. */
+      function setSupplementChecked(dObj, id, value) {
+        if (!dObj || !id) return false;
+        if (!dObj.checkedSupplements) dObj.checkedSupplements = {};
+        var was = !!dObj.checkedSupplements[id];
+        if (was === !!value) return false;
+        dObj.checkedSupplements[id] = !!value;
+        if (id === 'supp_iron') dObj.ironTakenAtMs = value ? Date.now() : null;
+        if (id === 'supp_b12') dObj.b12Halves = { morning: !!value, noon: !!value };
+        if (!state.pillInventory) state.pillInventory = {};
+        if (value) {
+          if ((state.pillInventory[id] || 0) > 0) state.pillInventory[id]--;
+        } else if (typeof state.pillInventory[id] === 'number') {
+          state.pillInventory[id]++;
+        }
+        return true;
+      }
+
+      /* Weekly rollover: state.days[0..6] holds the CURRENT week (Sunday..Saturday).
+         Each slot is stamped with its real date. When a slot belongs to an older date,
+         a compact summary goes into state.history and the slot starts clean. */
+      function rolloverWeekDays() {
+        if (!state || !state.days) return false;
+        if (!state.history || typeof state.history !== 'object') state.history = {};
+        var il = getIsraelTimeInfo();
+        var changed = false;
+        for (var i = 0; i < 7; i++) {
+          var expected = getDateKeyForWeekDayIndex(i);
+          var slot = state.days[i] || createEmptyDay();
+          if (!slot.dateKey) {
+            // Legacy slot without a date: keep days up to today, clear future days (last week's leftovers).
+            if (i > il.dayIndex) slot = createEmptyDay(expected);
+            else slot.dateKey = expected;
+            state.days[i] = slot;
+            changed = true;
+            continue;
+          }
+          if (slot.dateKey !== expected) {
+            var pills = Object.keys(slot.checkedSupplements || {}).filter(function (k) { return slot.checkedSupplements[k]; }).length;
+            var meals = Object.keys(slot.checkedMeals || {}).filter(function (k) { return slot.checkedMeals[k]; }).length;
+            if (slot.dateKey < expected && (pills || meals || slot.waterCount || slot.mood || (slot.symptomTags && slot.symptomTags.length))) {
+              state.history[slot.dateKey] = {
+                pills: pills,
+                meals: meals,
+                water: slot.waterCount || 0,
+                mood: slot.mood || null,
+                symptoms: (slot.symptomTags || []).slice(0, 12),
+                checked: Object.keys(slot.checkedSupplements || {}).filter(function (k) { return slot.checkedSupplements[k]; })
+              };
+            }
+            state.days[i] = createEmptyDay(expected);
+            changed = true;
+          }
+        }
+        // Keep history bounded (about a year).
+        var keys = Object.keys(state.history).sort();
+        if (keys.length > 400) keys.slice(0, keys.length - 400).forEach(function (k) { delete state.history[k]; });
+        return changed;
       }
 
       function saveLocalUiOnly() {
@@ -6642,12 +6775,7 @@
             var prevP = supplementsData.filter(function (s) { return !!dObj.checkedSupplements[s.id]; }).length;
             dObj.checkedMeals[curSt.slotKey] = true;
             if (curSt.slotKey !== 'st_iron') dObj.lastMealCheckedAtMs = Date.now();
-            if (!dObj.checkedSupplements[curSt.suppId]) {
-              dObj.checkedSupplements[curSt.suppId] = true;
-              if (curSt.suppId === 'supp_iron') dObj.ironTakenAtMs = Date.now();
-              if (curSt.suppId === 'supp_b12') dObj.b12Halves = { morning: true, noon: true };
-              if (state.pillInventory[curSt.suppId] > 0) state.pillInventory[curSt.suppId]--;
-            }
+            setSupplementChecked(dObj, curSt.suppId, true);
             syncDayCompletionToRealCalendar(state.selectedDayIndex);
             var newP = supplementsData.filter(function (s) { return !!dObj.checkedSupplements[s.id]; }).length;
             saveState();
@@ -6777,10 +6905,7 @@
           btn.textContent = '⚠️ ' + supp.dueTimeStr + ' ' + supp.shortName.split(' (')[0] + ' — השלמתי ✓';
           btn.onclick = function () {
             var prev = supplementsData.filter(function (s) { return !!dObj.checkedSupplements[s.id]; }).length;
-            dObj.checkedSupplements[supp.id] = true;
-            if (supp.id === 'supp_iron') dObj.ironTakenAtMs = Date.now();
-            if (supp.id === 'supp_b12') dObj.b12Halves = { morning: true, noon: true };
-            if (state.pillInventory[supp.id] > 0) state.pillInventory[supp.id]--;
+            setSupplementChecked(dObj, supp.id, true);
             syncDayCompletionToRealCalendar(state.selectedDayIndex);
             var next = supplementsData.filter(function (s) { return !!dObj.checkedSupplements[s.id]; }).length;
             saveState();
@@ -7056,14 +7181,7 @@
             var id = btn.getAttribute('data-pill-toggle');
             var prev = supplementsData.filter(function (x) { return !!dObj.checkedSupplements[x.id]; }).length;
             var nextVal = !dObj.checkedSupplements[id];
-            dObj.checkedSupplements[id] = nextVal;
-            if (id === 'supp_iron') {
-              dObj.ironTakenAtMs = nextVal ? Date.now() : null;
-            }
-            if (id === 'supp_b12') {
-              dObj.b12Halves = { morning: nextVal, noon: nextVal };
-            }
-            if (nextVal && state.pillInventory[id] > 0) state.pillInventory[id]--;
+            setSupplementChecked(dObj, id, nextVal);
             syncDayCompletionToRealCalendar(state.selectedDayIndex);
             var nextCnt = supplementsData.filter(function (x) { return !!dObj.checkedSupplements[x.id]; }).length;
             saveState();
@@ -7305,7 +7423,7 @@
       }
 
       function addShoppingItemByName(name, explicitCat) {
-        var clean = (name || '').trim();
+        var clean = cleanUserText(name || '').trim().slice(0, 80);
         if (!clean) return;
         var chosenCat = (explicitCat && explicitCat !== 'auto') ? explicitCat : guessShoppingCategory(clean);
         var existing = state.shoppingList.find(function (x) { return x.name === clean; });
@@ -7921,16 +8039,17 @@
         var legend = document.getElementById('labsDonutLegend');
         if (donutSvg && legend) {
           var cx = 100, cy = 100;
-          var radii = [82, 66, 50, 34];
           var svgParts = [];
+          // One ring per metric, spread evenly between the outer and inner radius.
+          var ringStep = metrics.length > 1 ? Math.min(16, 60 / (metrics.length - 1)) : 0;
 
           metrics.forEach(function (m, idx) {
-            var r = radii[idx];
+            var r = 86 - idx * ringStep;
             var circ = 2 * Math.PI * r;
             var pct = Math.min(100, Math.max(4, Math.round((m.current / m.optimal) * 100)));
             var dash = (pct / 100) * circ;
             var isSel = m.key === selected.key;
-            var sw = isSel ? 11 : 8;
+            var sw = Math.max(5, Math.min(isSel ? 11 : 8, ringStep - (isSel ? 1 : 3)));
 
             svgParts.push(
               '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="var(--track-bg)" stroke-width="' + sw + '" />' +
@@ -8507,12 +8626,7 @@
           var supp = supplementsData.find(function (s) { return s.id === sid; });
           if (supp) {
             var prev = supplementsData.filter(function (s) { return !!todayObj.checkedSupplements[s.id]; }).length;
-            if (!todayObj.checkedSupplements[sid]) {
-              todayObj.checkedSupplements[sid] = true;
-              if (sid === 'supp_iron') todayObj.ironTakenAtMs = Date.now();
-              if (sid === 'supp_b12') todayObj.b12Halves = { morning: true, noon: true };
-              if (state.pillInventory[sid] > 0) state.pillInventory[sid]--;
-            }
+            setSupplementChecked(todayObj, sid, true);
             syncDayCompletionToRealCalendar(il.dayIndex);
             var next = supplementsData.filter(function (s) { return !!todayObj.checkedSupplements[s.id]; }).length;
             saveState();
@@ -8525,10 +8639,7 @@
           var usid = action.pillId;
           var usupp = supplementsData.find(function (s) { return s.id === usid; });
           if (usupp && todayObj.checkedSupplements[usid]) {
-            todayObj.checkedSupplements[usid] = false;
-            if (usid === 'supp_iron') todayObj.ironTakenAtMs = null;
-            if (usid === 'supp_b12') todayObj.b12Halves = { morning: false, noon: false };
-            state.pillInventory[usid] = (state.pillInventory[usid] || 0) + 1;
+            setSupplementChecked(todayObj, usid, false);
             syncDayCompletionToRealCalendar(il.dayIndex);
             saveState();
             renderAll();
@@ -8771,6 +8882,7 @@
       }
 
       var cachedWorkingGeminiUrl = null;
+      window.__ltResetGeminiCache = function () { cachedWorkingGeminiUrl = null; };
 
       async function callGeminiDirect(userQuestion) {
         const apiKey = (window.__ltStorage.get('lior_tray_gemini_key') || '').trim();
@@ -10780,8 +10892,6 @@ var BIOMARKERS = [
       /* --------------------------------------------------------------------
          4. ENGINE 2: GEMINI MULTIMODAL AI LAB EXPERT (VISION + TEXT RESCUE)
          -------------------------------------------------------------------- */
-      var GEMINI_SCAN_KEY = "AQ.Ab8RN6IGmuE_5Sh04L4JD0-K7N5M2j5Uf5PSeXPapztRZ-PmgA";
-
       async function callGeminiLabExtractor(partsArray) {
         var liveKey = ((window.__ltStorage ? window.__ltStorage.get('lior_tray_gemini_key') : '') || '').trim();
         var endpoints = [];
@@ -10820,7 +10930,6 @@ var BIOMARKERS = [
               body: JSON.stringify(payload),
               signal: ctrl ? ctrl.signal : undefined
             });
-            if (tid) clearTimeout(tid);
             if (!resp.ok) continue;
             var data = await resp.json();
             var cands = data && data.candidates && data.candidates[0];
@@ -10829,10 +10938,12 @@ var BIOMARKERS = [
             var jMatch = rawOut.match(/\{[\s\S]*\}/);
             if (jMatch) {
               var parsed = JSON.parse(jMatch[0]);
-              if (parsed && Array.isArray(parsed.tests)) return parsed;
+              if (parsed && Array.isArray(parsed.tests)) return window.__ltSanitizeDeep ? window.__ltSanitizeDeep(parsed) : parsed;
             }
           } catch (e) {
             // Try next endpoint
+          } finally {
+            if (tid) clearTimeout(tid);
           }
         }
         return null;
@@ -11031,6 +11142,7 @@ var BIOMARKERS = [
             if (!raw) return;
             var parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.items)) {
+              if (window.__ltSanitizeDeep) window.__ltSanitizeDeep(parsed);
               currentScannedState = parsed;
             }
           } catch (e) {}
@@ -11044,7 +11156,7 @@ var BIOMARKERS = [
             var raw = window.__ltStorage ? window.__ltStorage.get(LAB_HISTORY_KEY) : null;
             if (raw) {
               var parsed = JSON.parse(raw);
-              if (parsed && typeof parsed === 'object') prevLabValuesMap = parsed;
+              if (parsed && typeof parsed === 'object') prevLabValuesMap = window.__ltSanitizeDeep ? window.__ltSanitizeDeep(parsed) : parsed;
             }
           } catch (e) {}
         }
@@ -11460,6 +11572,15 @@ var BIOMARKERS = [
         loadState();
         applyCustomScheduleToProtocol();
 
+        // Midnight / new-week rollover while the app stays open.
+        setInterval(function () {
+          if (rolloverWeekDays()) {
+            state.selectedDayIndex = getIsraelTimeInfo().dayIndex;
+            saveState();
+            renderAll();
+          }
+        }, 60000);
+
         // Tab Navigation
         document.querySelectorAll('[data-tab]').forEach(function (btn) {
           btn.onclick = function () { switchTab(btn.getAttribute('data-tab')); };
@@ -11700,7 +11821,7 @@ var BIOMARKERS = [
             clearTimeout(resetArmTimer);
             resetDay.textContent = 'איפוס יום ↺';
             resetDay.classList.remove('text-rose-400');
-            state.days[state.selectedDayIndex] = createEmptyDay();
+            state.days[state.selectedDayIndex] = createEmptyDay(getDateKeyForWeekDayIndex(state.selectedDayIndex));
             syncDayCompletionToRealCalendar(state.selectedDayIndex);
             saveState();
             renderAll();
@@ -12256,9 +12377,9 @@ var BIOMARKERS = [
               if (toggleEditBtn) { toggleEditBtn.classList.remove('hidden'); toggleEditBtn.textContent = 'מפתח אישי (אופציונלי)'; }
             } else {
               if (statusText) statusText.textContent = '🟡 להפעלה מקומית בלי שרת, הדבק מפתח API פעם אחת:';
+              if (inputRow) inputRow.classList.remove('hidden');
+              if (toggleEditBtn) toggleEditBtn.classList.add('hidden');
             }
-            if (inputRow) inputRow.classList.remove('hidden');
-            if (toggleEditBtn) toggleEditBtn.classList.add('hidden');
           }
         }
 
@@ -12274,7 +12395,7 @@ var BIOMARKERS = [
             if (window.__ltStorage) {
               window.__ltStorage.set('lior_tray_gemini_key', val);
             }
-            if (typeof cachedWorkingGeminiUrl !== 'undefined') cachedWorkingGeminiUrl = null;
+            if (typeof window.__ltResetGeminiCache === 'function') window.__ltResetGeminiCache();
             refreshKeyPanelUI();
             if (typeof showToast === 'function') {
               showToast(val ? 'מפתח Gemini נשמר במכשיר — אפשר לשאול עכשיו ✅' : 'המפתח נמחק מהמכשיר');
@@ -12822,15 +12943,43 @@ var BIOMARKERS = [
           };
         }
 
+        function applyRemotePayload(payload, updatedAt) {
+          if (!payload) return;
+          isApplyingRemote = true;
+          try {
+            if (payload.mainStateRaw) window.__ltStorage.set('lior_tray_v9_clean_full', payload.mainStateRaw);
+            if (payload.customSuppsRaw) window.__ltStorage.set('lior_tray_custom_supps_v1', payload.customSuppsRaw);
+            if (payload.scannedLabsRaw) window.__ltStorage.set('lior_tray_scanned_labs_v1', payload.scannedLabsRaw);
+            if (payload.prevLabsRaw) window.__ltStorage.set('lior_tray_lab_prev_scan_v1', payload.prevLabsRaw);
+            if (updatedAt) window.__ltStorage.set('lior_tray_cloud_ts', updatedAt);
+          } finally {
+            isApplyingRemote = false;
+          }
+          if (typeof window.__reloadStateFromStorageAndRender === 'function') {
+            window.__reloadStateFromStorageAndRender();
+          }
+        }
+
         async function pushToCloud(showSuccessToast) {
           if (!isHttps || isApplyingRemote) return false;
           try {
             var res = await fetchWithAbort('/api/sync', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ payload: buildFullSyncPayload() })
+              body: JSON.stringify({
+                payload: buildFullSyncPayload(),
+                baseUpdatedAt: (window.__ltStorage && window.__ltStorage.get('lior_tray_cloud_ts')) || undefined
+              })
             }, 9000);
             var data = await res.json().catch(function () { return {}; });
+            if (res.status === 409 && data.conflict) {
+              // Another device saved newer data first — adopt it instead of overwriting.
+              hasUnsavedLocalEdit = false;
+              applyRemotePayload(data.payload, data.updatedAt);
+              setSyncText('🟢 עודכן מהמכשיר השני');
+              if (showSuccessToast) notifyUser('נטענו נתונים חדשים יותר ממכשיר אחר');
+              return true;
+            }
             if (res.ok && data.ok) {
               hasUnsavedLocalEdit = false;
               if (window.__ltStorage && data.updatedAt) {
@@ -12897,19 +13046,7 @@ var BIOMARKERS = [
             if (data.payload && data.updatedAt) {
               var lastCloudTs = (window.__ltStorage ? window.__ltStorage.get('lior_tray_cloud_ts') : '') || '';
               if (manualTrigger || data.updatedAt !== lastCloudTs) {
-                isApplyingRemote = true;
-                try {
-                  if (data.payload.mainStateRaw) window.__ltStorage.set('lior_tray_v9_clean_full', data.payload.mainStateRaw);
-                  if (data.payload.customSuppsRaw) window.__ltStorage.set('lior_tray_custom_supps_v1', data.payload.customSuppsRaw);
-                  if (data.payload.scannedLabsRaw) window.__ltStorage.set('lior_tray_scanned_labs_v1', data.payload.scannedLabsRaw);
-                  if (data.payload.prevLabsRaw) window.__ltStorage.set('lior_tray_lab_prev_scan_v1', data.payload.prevLabsRaw);
-                  window.__ltStorage.set('lior_tray_cloud_ts', data.updatedAt);
-                } finally {
-                  isApplyingRemote = false;
-                }
-                if (typeof window.__reloadStateFromStorageAndRender === 'function') {
-                  window.__reloadStateFromStorageAndRender();
-                }
+                applyRemotePayload(data.payload, data.updatedAt);
               }
               var t1 = new Date(data.updatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
               setSyncText('🟢 מחובר ומסונכרן בענן (עודכן ב-' + t1 + ')');
@@ -12937,7 +13074,7 @@ var BIOMARKERS = [
           });
         }
 
-        // Always pull immediately on startup, on tab/app resume, and every 12 seconds!
+        // Pull on startup, when the app comes back to the foreground, and every 30 seconds while visible.
         setTimeout(function () { pullFromCloud(false); }, 80);
         document.addEventListener('visibilitychange', function () {
           if (document.visibilityState === 'visible') pullFromCloud(false);
@@ -12945,7 +13082,7 @@ var BIOMARKERS = [
         window.addEventListener('focus', function () { pullFromCloud(false); });
         setInterval(function () {
           if (document.visibilityState === 'visible') pullFromCloud(false);
-        }, 12000);
+        }, 30000);
       })();
 
     
@@ -12987,7 +13124,7 @@ var BIOMARKERS = [
         // Unlock via 5 quick taps on the purple brand logo (header or sidebar)
         var tapCount = 0;
         var tapTimer = null;
-        document.querySelectorAll('header .bg-\[var\(--brand\)\], #sideNavDrawer .bg-\[var\(--brand\)\]').forEach(function (logoEl) {
+        document.querySelectorAll('header .bg-\\[var\\(--brand\\)\\], #sideNavDrawer .bg-\\[var\\(--brand\\)\\]').forEach(function (logoEl) {
           logoEl.style.cursor = 'pointer';
           logoEl.addEventListener('click', function () {
             tapCount++;
