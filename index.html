@@ -695,6 +695,9 @@
             <button id="printProtocolBtn" type="button" class="tray-elevated tray-elevated-interactive px-4 py-2.5 rounded-xl text-xs font-extrabold brand-text">
               הדפסה / PDF 🖨️
             </button>
+            <button id="doctorReportBtn" type="button" class="tray-elevated tray-elevated-interactive px-4 py-2.5 rounded-xl text-xs font-extrabold brand-text">
+              דוח לרופא (30 יום) 🩺
+            </button>
           </div>
         </div>
 
@@ -1580,6 +1583,9 @@
       </div>
     </section>
   </main>
+
+  <!-- Printable doctor report (filled on demand, visible only when printing) -->
+  <section id="doctorReport" class="doctor-report" aria-hidden="true"></section>
 
   <!-- Bottom navigation (phones & tablets) -->
   <nav id="bottomNav" class="no-print" aria-label="ניווט ראשי">
@@ -5211,6 +5217,54 @@
         if (next) { next.disabled = adhCalMonthOffset >= 0; next.onclick = function () { if (adhCalMonthOffset < 0) { adhCalMonthOffset++; if (detail) detail.textContent = ''; renderAdherenceCalendar(); } }; }
       }
 
+      /* ---------- Doctor report: last N days, printable / save as PDF ---------- */
+      function buildDoctorReport(daysBack) {
+        var box = document.getElementById('doctorReport');
+        if (!box) return;
+        if (box.parentElement !== document.body) document.body.appendChild(box);
+        var esc = function (v) { return cleanUserText(v); };
+        var total = supplementsData.length || 6;
+        var perSupp = {}; supplementsData.forEach(function (sp) { perSupp[sp.id] = 0; });
+        var tracked = 0, full = 0, pillSum = 0, waterSum = 0, waterDays = 0, moods = {}, symptoms = {};
+        for (var off = 0; off < daysBack; off++) {
+          var key = getIsraelDateKeyOffset(-off);
+          var slot = null;
+          for (var i = 0; i < 7; i++) if (state.days[i] && state.days[i].dateKey === key) slot = state.days[i];
+          var hist = state.history && state.history[key];
+          var checked = slot ? Object.keys(slot.checkedSupplements || {}).filter(function (k) { return slot.checkedSupplements[k]; }) : (hist && hist.checked) || [];
+          var pills = slot ? checked.length : hist ? hist.pills : (state.completedDates && state.completedDates[key]) || 0;
+          var slotActive = slot && (pills || slot.waterCount || slot.mood || (slot.symptomTags && slot.symptomTags.length));
+          if (!pills && !hist && !slotActive) continue;
+          tracked++; pillSum += pills; if (pills >= total) full++;
+          checked.forEach(function (id) { if (perSupp[id] !== undefined) perSupp[id]++; });
+          var water = slot ? slot.waterCount : hist ? hist.water : null;
+          if (water != null) { waterSum += water; waterDays++; }
+          var mood = slot ? slot.mood : hist && hist.mood;
+          if (mood) moods[mood] = (moods[mood] || 0) + 1;
+          ((slot ? slot.symptomTags : hist && hist.symptoms) || []).forEach(function (t) { symptoms[t] = (symptoms[t] || 0) + 1; });
+        }
+        var moodHe = { great: 'מעולה', lowSugar: 'ירידת סוכר', nausea: 'בחילה', tired: 'עייפות' };
+        var from = new Date(getIsraelDateKeyOffset(-(daysBack - 1)) + 'T12:00:00').toLocaleDateString('he-IL');
+        var to = new Date(getIsraelDateKeyOffset(0) + 'T12:00:00').toLocaleDateString('he-IL');
+        var pct = tracked ? Math.round((pillSum / (tracked * total)) * 100) : 0;
+        var rows = supplementsData.map(function (sp) {
+          return '<tr><td>' + esc(sp.dueTimeStr) + '</td><td>' + esc(sp.shortName) + '</td><td>' + esc(sp.brand || '') + ' · ' + esc(sp.dose || '') + '</td><td>' + (tracked ? perSupp[sp.id] + '/' + tracked : '—') + '</td></tr>';
+        }).join('');
+        var labs = getEnrichedLabMetrics().map(function (m) {
+          return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.current) + ' ' + esc(m.unit) + '</td><td>' + esc(m.optimal) + '+</td></tr>';
+        }).join('');
+        var moodTxt = Object.keys(moods).map(function (k) { return (moodHe[k] || esc(k)) + ' ×' + moods[k]; }).join(' · ') || 'לא נרשם';
+        var sympTxt = Object.keys(symptoms).sort(function (a, b) { return symptoms[b] - symptoms[a]; }).slice(0, 8).map(function (k) { return esc(k) + ' ×' + symptoms[k]; }).join(' · ') || 'לא נרשמו';
+        box.innerHTML =
+          '<h1>סיכום פרוטוקול תוספים — ליאור</h1>' +
+          '<p class="dr-sub">תקופה: ' + from + ' – ' + to + ' · הופק מ-LIOR TRAY</p>' +
+          '<div class="dr-kpis"><div><b>' + pct + '%</b><span>עמידה בכדורים</span></div><div><b>' + full + '</b><span>ימים מלאים</span></div><div><b>' + tracked + '</b><span>ימים מתועדים</span></div><div><b>' + (waterDays ? (waterSum / waterDays).toFixed(1) : '—') + '</b><span>כוסות מים ביום</span></div></div>' +
+          '<h2>תוספים ועמידה לפי תוסף</h2><table><thead><tr><th>שעה</th><th>תוסף</th><th>מותג ומינון</th><th>ימים שנלקח</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+          '<h2>בדיקות דם אחרונות</h2><table><thead><tr><th>מדד</th><th>ערך</th><th>יעד</th></tr></thead><tbody>' + labs + '</tbody></table>' +
+          '<h2>תחושה ותסמינים</h2><p>תחושה: ' + moodTxt + '</p><p>תסמינים: ' + sympTxt + '</p>' +
+          '<p class="dr-foot">הדוח מבוסס על סימונים עצמיים באפליקציה ואינו מחליף ייעוץ רפואי.</p>';
+      }
+
       function buildLiveProtocolForPrompt() {
         return supplementsData.slice().sort(function (a, b) { return (a.dueMinutes || 0) - (b.dueMinutes || 0); }).map(function (sp) {
           var parts = ['- ' + (sp.dueTimeStr || '') + ' ' + (sp.shortName || '') ];
@@ -8432,6 +8486,14 @@ var BIOMARKERS = [
         }
         var printProto = document.getElementById('printProtocolBtn');
         if (printProto) printProto.onclick = function () { window.print(); };
+        var docReportBtn = document.getElementById('doctorReportBtn');
+        if (docReportBtn) docReportBtn.onclick = function () {
+          buildDoctorReport(30);
+          document.body.classList.add('printing-doctor-report');
+          var done = function () { document.body.classList.remove('printing-doctor-report'); window.removeEventListener('afterprint', done); };
+          window.addEventListener('afterprint', done);
+          setTimeout(function () { window.print(); setTimeout(done, 1500); }, 50);
+        };
 
         // Recipes & Shopping actions
         document.querySelectorAll('.recipes-view-btn').forEach(function (b) {

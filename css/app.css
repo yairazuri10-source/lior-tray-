@@ -3804,3 +3804,22 @@ body.dark-theme .adh-l4 { background: #C4B5FD; color: #120E1E; border-color: #C4
 body.dark-theme .adh-cal-nav { color: #DDD6FE; }
 
 .pill-focus-flash { box-shadow: 0 0 0 3px var(--brand-mid), 0 10px 30px -10px rgba(91,33,182,.45) !important; transition: box-shadow .3s ease; }
+
+/* ---------- Doctor report (print only) ---------- */
+.doctor-report { display: none; }
+@media print {
+  body.printing-doctor-report > *:not(#doctorReport) { display: none !important; }
+  body.printing-doctor-report #appMainShell, body.printing-doctor-report #appMainShell > *:not(#doctorReport) { display: none !important; }
+  body.printing-doctor-report #doctorReport { display: block !important; color: #111; font-family: Heebo, Arial, sans-serif; padding: 12mm; direction: rtl; }
+  #doctorReport h1 { font-size: 22px; margin-bottom: 4px; }
+  #doctorReport h2 { font-size: 16px; margin: 18px 0 6px; border-bottom: 2px solid #5B21B6; padding-bottom: 4px; }
+  #doctorReport .dr-sub { color: #555; font-size: 12px; }
+  #doctorReport .dr-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  #doctorReport .dr-kpis div { border: 1px solid #ddd; border-radius: 8px; padding: 8px; text-align: center; }
+  #doctorReport .dr-kpis b { display: block; font-size: 20px; color: #5B21B6; }
+  #doctorReport .dr-kpis span { font-size: 11px; color: #444; }
+  #doctorReport table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  #doctorReport th, #doctorReport td { border: 1px solid #ddd; padding: 5px 6px; text-align: right; }
+  #doctorReport th { background: #F3EEFF; }
+  #doctorReport .dr-foot { margin-top: 16px; font-size: 11px; color: #666; }
+}
