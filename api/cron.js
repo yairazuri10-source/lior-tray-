@@ -67,7 +67,19 @@ function formatMinutes(mins) {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
-async function sendOneSignalPush({ appId, restKey, title, body }) {
+const APP_URL = 'https://lior-tray.vercel.app';
+
+// Tapping a supplement notification opens the app on that pill; the "לקחתי ✓"
+// button (Android/desktop Chrome) marks it straight away.
+function pillLinks(suppId) {
+  const id = encodeURIComponent(suppId);
+  return {
+    url: `${APP_URL}/?focus=${id}#today`,
+    buttons: [{ id: 'take', text: 'לקחתי ✓', url: `${APP_URL}/?take=${id}#today` }]
+  };
+}
+
+async function sendOneSignalPush({ appId, restKey, title, body, url, buttons }) {
   const res = await fetch('https://api.onesignal.com/notifications', {
     method: 'POST',
     headers: {
@@ -79,7 +91,8 @@ async function sendOneSignalPush({ appId, restKey, title, body }) {
       included_segments: ['Total Subscriptions'],
       headings: { he: title, en: title },
       contents: { he: body, en: body },
-      url: 'https://lior-tray.vercel.app'
+      url: url || APP_URL,
+      ...(Array.isArray(buttons) && buttons.length ? { web_buttons: buttons } : {})
     })
   });
   const data = await res.json().catch(() => ({}));
@@ -231,7 +244,8 @@ module.exports = async function handler(req, res) {
           appId,
           restKey,
           title: `השעה ${targetStr} — זמן ל${s.shortName}`,
-          body: `היי ליאורי, הגיע הזמן לקחת ${s.shortName}${s.shortRule ? ' • ' + s.shortRule : ''}`
+          body: `היי ליאורי, הגיע הזמן לקחת ${s.shortName}${s.shortRule ? ' • ' + s.shortRule : ''}`,
+          ...pillLinks(s.id)
         });
         if (pushRes.ok) {
           sentLog.sent[dueKey] = il.timeStr;
@@ -242,7 +256,8 @@ module.exports = async function handler(req, res) {
           appId,
           restKey,
           title: `תזכורת עדינה: ${s.shortName} (${targetStr})`,
-          body: `היי ליאורי, נראה שעדיין לא סומן ${s.shortName} של ${targetStr} — כדאי לקחת ולסמן עכשיו.`
+          body: `היי ליאורי, נראה שעדיין לא סומן ${s.shortName} של ${targetStr} — כדאי לקחת ולסמן עכשיו.`,
+          ...pillLinks(s.id)
         });
         if (pushRes.ok) {
           sentLog.sent[missedKey] = il.timeStr;
@@ -310,7 +325,9 @@ module.exports = async function handler(req, res) {
           appId,
           restKey,
           title: 'מלאי תוספים נמוך — כדאי להזמין מראש',
-          body: `נשארו מעט כדורים ב: ${lowBottles.join(' • ')} — שווה להזמין חדש לפני שנגמר.`
+          body: `נשארו מעט כדורים ב: ${lowBottles.join(' • ')} — שווה להזמין חדש לפני שנגמר.`,
+          url: `${APP_URL}/?inventory=1#settings`,
+          buttons: [{ id: 'shop', text: 'הוסף לסל הקניות', url: `${APP_URL}/?lowstock=1#recipes` }]
         });
         if (invRes.ok) {
           sentLog.sent.low_inventory = il.timeStr;

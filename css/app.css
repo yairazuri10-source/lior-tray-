@@ -3802,3 +3802,5 @@ body.dark-theme .adh-l2 { background: rgba(167, 139, 250, 0.32); }
 body.dark-theme .adh-l3 { background: rgba(167, 139, 250, 0.55); color: #120E1E; }
 body.dark-theme .adh-l4 { background: #C4B5FD; color: #120E1E; border-color: #C4B5FD; }
 body.dark-theme .adh-cal-nav { color: #DDD6FE; }
+
+.pill-focus-flash { box-shadow: 0 0 0 3px var(--brand-mid), 0 10px 30px -10px rgba(91,33,182,.45) !important; transition: box-shadow .3s ease; }

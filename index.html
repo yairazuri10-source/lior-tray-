@@ -2920,7 +2920,7 @@
       var toastTimer = null;
       window.showToast = showToast;
       // showToast(msg) — short feedback. showToast(msg, undoFn) adds a "בטל" button for ~6 seconds.
-      function showToast(msg, undoFn) {
+      function showToast(msg, undoFn, actionLabel) {
         var box = document.getElementById('toastContainer');
         var inner = document.getElementById('toastInner');
         if (!box || !inner) return;
@@ -2931,7 +2931,7 @@
           var undoBtn = document.createElement('button');
           undoBtn.type = 'button';
           undoBtn.className = 'toast-undo-btn';
-          undoBtn.textContent = 'בטל';
+          undoBtn.textContent = actionLabel || 'בטל';
           undoBtn.onclick = function () {
             undoBtn.disabled = true;
             try { undoFn(); } finally {
@@ -5133,7 +5133,7 @@
           });
           saveState();
           renderAll();
-          syncNote = c > 0 ? ('נוספו ' + c + ' תוספים חסרים לסל') : 'כל המלאי תקין';
+          syncNote = c > 1 ? ('נוספו ' + c + ' תוספים חסרים לסל') : (c === 1 ? 'נוסף תוסף אחד שחסר לסל' : 'כל המלאי תקין');
           if (!silent) showToast(syncNote + ' 🛒');
         } else if (action.type === 'goto_tab' && action.tab && KNOWN_TABS.indexOf(String(action.tab)) !== -1) {
           switchTab(String(action.tab));
@@ -8111,6 +8111,63 @@ var BIOMARKERS = [
         });
         var bnavMore = document.getElementById('bnavMoreBtn');
         if (bnavMore) bnavMore.onclick = function () { if (typeof window.openSideNav === 'function') window.openSideNav(); };
+        // Opened from a supplement notification: ?take=<id> marks it, ?focus=<id> highlights it.
+        setTimeout(function () {
+          var qs;
+          try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+          var takeId = qs.get('take'), focusId = qs.get('focus');
+          if (qs.get('lowstock') === '1') {
+            try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+            var note = executeAssistantAction({ type: 'add_low_stock_to_shop' }, true);
+            switchTab('recipes');
+            showToast(note || 'המלאי נבדק');
+            return;
+          }
+          if (qs.get('inventory') === '1') {
+            try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+            var invSeg = document.querySelector('[data-seg-target="metricsInventoryPanel"]');
+            if (invSeg) invSeg.click();
+            return;
+          }
+          if (!takeId && !focusId) return;
+          try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+          var sid = takeId || focusId;
+          var supp = supplementsData.find(function (x) { return x.id === sid; });
+          if (!supp) return;
+          var ilN = getIsraelTimeInfo();
+          state.selectedDayIndex = ilN.dayIndex;
+          var dayN = state.days[ilN.dayIndex];
+          var name = supp.shortName.split(' (')[0];
+          function markNow() {
+            setSupplementChecked(dayN, sid, true);
+            syncDayCompletionToRealCalendar(ilN.dayIndex);
+            saveState();
+            renderAll();
+          }
+          if (takeId) {
+            if (dayN.checkedSupplements[sid]) { showToast(name + ' כבר מסומן להיום ✓'); return; }
+            markNow();
+            showToast('סומן: ' + name + ' ✓', function () {
+              setSupplementChecked(dayN, sid, false);
+              syncDayCompletionToRealCalendar(ilN.dayIndex);
+              saveState();
+              renderAll();
+            });
+          } else {
+            switchTab('today');
+            var card = document.querySelector('[data-pill-toggle="' + sid + '"]');
+            var shell = card && card.closest('.pill-card-shell, .tray-card, li, article, div');
+            if (shell) {
+              shell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              shell.classList.add('pill-focus-flash');
+              setTimeout(function () { shell.classList.remove('pill-focus-flash'); }, 2400);
+            }
+            if (!dayN.checkedSupplements[sid]) {
+              showToast('הגיע הזמן ל' + name, function () { markNow(); showToast('סומן: ' + name + ' ✓'); }, 'לקחתי ✓');
+            }
+          }
+        }, 350);
+
         // Deep link (#recipes etc.) and a clean first history entry; other hashes (#key=, #yair) are left alone.
         (function () {
           var h = (location.hash || '').replace('#', '');
