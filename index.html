@@ -2891,18 +2891,38 @@
 
       var toastTimer = null;
       window.showToast = showToast;
-      function showToast(msg) {
+      // showToast(msg) — short feedback. showToast(msg, undoFn) adds a "בטל" button for ~6 seconds.
+      function showToast(msg, undoFn) {
         var box = document.getElementById('toastContainer');
         var inner = document.getElementById('toastInner');
         if (!box || !inner) return;
         inner.textContent = msg;
+        var hasUndo = typeof undoFn === 'function';
+        box.classList.toggle('pointer-events-none', !hasUndo);
+        if (hasUndo) {
+          var undoBtn = document.createElement('button');
+          undoBtn.type = 'button';
+          undoBtn.className = 'toast-undo-btn';
+          undoBtn.textContent = 'בטל';
+          undoBtn.onclick = function () {
+            undoBtn.disabled = true;
+            try { undoFn(); } finally {
+              box.classList.add('pointer-events-none');
+              box.classList.remove('opacity-100', 'translate-y-0');
+              box.classList.add('opacity-0', '-translate-y-2');
+            }
+          };
+          inner.appendChild(document.createTextNode(' '));
+          inner.appendChild(undoBtn);
+        }
         box.classList.remove('opacity-0', '-translate-y-2');
         box.classList.add('opacity-100', 'translate-y-0');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () {
+          box.classList.add('pointer-events-none');
           box.classList.remove('opacity-100', 'translate-y-0');
           box.classList.add('opacity-0', '-translate-y-2');
-        }, 2600);
+        }, hasUndo ? 6000 : 2600);
       }
 
       function copyTextToClipboard(text, successMsg) {
@@ -3527,7 +3547,7 @@
                       (stock <= 10 ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full status-warn-box">נותרו ' + stock + '</span>' : '') +
                     '</div>' +
                     '<h4 class="text-sm sm:text-[15px] font-black truncate leading-snug mt-0.5">' + s.shortName.split(' (')[0] + '</h4>' +
-                    '<p class="text-[11px] text-[var(--text-muted)] font-medium truncate">' + s.brand + ' • ' + s.dose + '</p>' +
+                    '<p class="pill-dose-line text-[11px] text-[var(--text-muted)] font-medium truncate">' + s.brand + ' • ' + s.dose + '</p>' +
                   '</div>' +
                 '</div>' +
                 '<button type="button" data-pill-toggle="' + s.id + '" aria-label="' + (isDone ? 'בטלי סימון: ' : 'סמני שנלקח: ') + s.shortName.split(' (')[0] + '" aria-pressed="' + (isDone ? 'true' : 'false') + '" class="w-11 h-11 rounded-xl font-black text-base shrink-0 transition flex items-center justify-center border ' +
@@ -8348,10 +8368,17 @@ var BIOMARKERS = [
         var clearCheckedShop = document.getElementById('clearCheckedShopBtn');
         if (clearCheckedShop) {
           clearCheckedShop.onclick = function () {
-            state.shoppingList = state.shoppingList.filter(function (x) { return !x.checked; });
+            var before = state.shoppingList.slice();
+            var removed = before.length - before.filter(function (x) { return !x.checked; }).length;
+            if (!removed) { showToast('אין פריטים מסומנים לניקוי'); return; }
+            state.shoppingList = before.filter(function (x) { return !x.checked; });
             saveState();
             renderShoppingList();
-            showToast('נוקו פריטים שכבר נקנו 🧹');
+            showToast((removed === 1 ? 'נוקה פריט אחד שנקנה' : 'נוקו ' + removed + ' פריטים שנקנו') + ' 🧹', function () {
+              state.shoppingList = before;
+              saveState();
+              renderShoppingList();
+            });
           };
         }
 
@@ -8445,6 +8472,8 @@ var BIOMARKERS = [
               try {
                 var imported = JSON.parse(String(ev.target.result || '{}'));
                 if (imported && imported.days && imported.labCurrentValues) {
+                  if (!window.confirm('שחזור הגיבוי יחליף את כל הנתונים הנוכחיים במכשיר ובענן. להמשיך?')) { importInp.value = ''; return; }
+                  sanitizeDeep(imported);
                   state = Object.assign(buildDefaultState(), imported);
                   scheduleDraft = Object.assign({}, DEFAULT_CUSTOM_SCHEDULE, state.customSchedule || {});
                   applyCustomScheduleToProtocol();
@@ -8513,10 +8542,18 @@ var BIOMARKERS = [
         var clearChat = document.getElementById('clearChatBtn');
         if (clearChat) {
           clearChat.onclick = function () {
+            var prevHistory = state.chatHistory.slice();
+            var prevSession = doctorSession;
             doctorSession = createDoctorSession();
             state.chatHistory = buildDefaultState().chatHistory;
             saveState();
             renderChat();
+            showToast('השיחה נוקתה', function () {
+              doctorSession = prevSession;
+              state.chatHistory = prevHistory;
+              saveState();
+              renderChat();
+            });
           };
         }
 

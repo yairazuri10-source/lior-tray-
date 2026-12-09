@@ -3766,3 +3766,15 @@ body { padding-bottom: calc(var(--bnav-h) + 24px + env(safe-area-inset-bottom)) 
 html body .brand-eyebrow, html body .tab-hero-kicker, html body .bottle-brand-chip, html body .bottle-goal-chip,
 html body .pill-qf-btn, html body .tab-seg-btn, html body .notif-badge, html body #notifBadgeCount { font-size: var(--fs-2xs) !important; }
 html body .pill-qf-btn, html body .rec-filter-btn { min-height: 40px !important; }
+
+/* ---------- Toast with undo ---------- */
+.toast-undo-btn {
+  margin-inline-start: 10px; padding: 4px 12px; min-height: 32px; border-radius: 999px;
+  background: rgba(255,255,255,0.22); color: #fff; font-weight: 800; font-size: var(--fs-xs);
+  border: 1px solid rgba(255,255,255,0.35);
+}
+#toastContainer { top: auto !important; bottom: calc(var(--bnav-h) + 20px + env(safe-area-inset-bottom)); }
+@media (min-width: 1100px) { #toastContainer { bottom: 32px; } }
+
+/* Clean home mode keeps the dose visible — it is safety information. */
+html body #tab-today.home-clean-mode #pillTrayGrid .pill-card-shell p.pill-dose-line { display: block !important; }
