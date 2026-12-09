@@ -3969,3 +3969,8 @@ body.dark-theme .adh-cal-nav { color: #DDD6FE; }
 .bnav-btn { transition: color .2s ease, background-color .2s ease, transform .15s ease; }
 .bnav-btn:active { transform: scale(.94); }
 .kpi-cell .kpi-bar, .kpi-fill { transition: width .5s cubic-bezier(.22,1,.36,1); }
+
+/* A11Y: dark-mode small purple text meets 4.5:1; compact buttons reach a 44px touch target */
+body.dark-theme .pr-time { color: var(--brand-light); }
+.hdr-pill, .hero-extras-toggle, .tab-seg-btn { min-height: 44px; }
+#sideNavDrawer .side-section-label { color: #C4B5FD !important; opacity: .85; }
