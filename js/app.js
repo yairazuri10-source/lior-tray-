@@ -2332,6 +2332,46 @@
     });
   }
 
+  /* ---------- Lab history: dated points per metric ---------- */
+  function recordLabPoint(key, val) {
+    if (!state.labHistory || typeof state.labHistory !== 'object') state.labHistory = {};
+    var list = state.labHistory[key];
+    if (!Array.isArray(list)) list = state.labHistory[key] = [];
+    var d = getIsraelDateKeyOffset(0);
+    var last = list[list.length - 1];
+    if (last && last.d === d) last.v = val; else list.push({ d: d, v: val });
+    if (list.length > 60) list.splice(0, list.length - 60);
+  }
+  function renderLabHistoryChart(selected) {
+    var box = document.getElementById('labHistoryBox');
+    if (!box) return;
+    var pts = (state.labHistory && state.labHistory[selected.key]) || [];
+    var title = '<h3 class="text-sm font-black">היסטוריית ' + cleanUserText(selected.short) + '</h3>';
+    if (pts.length < 2) {
+      box.innerHTML = title + '<p class="text-xs text-[var(--text-muted)] font-medium">' + (pts.length ? 'נשמרה בדיקה אחת (' + pts[0].v + ' ' + cleanUserText(selected.unit) + '). אחרי הבדיקה הבאה יופיע כאן גרף.' : 'עדיין לא נשמרו בדיקות עם תאריך. כל עדכון ערך נשמר כאן עם התאריך.') + '</p>';
+      return;
+    }
+    var W = 300, H = 130, padL = 8, padR = 8, padT = 14, padB = 22;
+    var vals = pts.map(function (p) { return p.v; }).concat([selected.optimal]);
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    if (hi === lo) { hi += 1; lo -= 1; }
+    var span = hi - lo; lo -= span * 0.1; hi += span * 0.1;
+    function x(i) { return padL + (W - padL - padR) * (pts.length === 1 ? 0.5 : i / (pts.length - 1)); }
+    function y(v) { return padT + (H - padT - padB) * (1 - (v - lo) / (hi - lo)); }
+    var path = pts.map(function (p, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.v).toFixed(1); }).join(' ');
+    var dots = pts.map(function (p, i) { return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="3.5" fill="' + selected.color + '"/>'; }).join('');
+    function fmt(d) { var a = d.split('-'); return a[2] + '/' + a[1]; }
+    var first = pts[0], last = pts[pts.length - 1], diff = Math.round((last.v - first.v) * 10) / 10;
+    box.innerHTML = title +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full" role="img" aria-label="גרף ' + cleanUserText(selected.short) + ' מ־' + fmt(first.d) + ' עד ' + fmt(last.d) + ': מ־' + first.v + ' ל־' + last.v + '" style="direction:ltr">' +
+      '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y(selected.optimal).toFixed(1) + '" y2="' + y(selected.optimal).toFixed(1) + '" stroke="currentColor" stroke-dasharray="4 4" opacity=".45"/>' +
+      '<text x="' + (W - padR) + '" y="' + (y(selected.optimal) - 4).toFixed(1) + '" font-size="9" text-anchor="end" fill="currentColor" opacity=".7">יעד ' + selected.optimal + '</text>' +
+      '<path d="' + path + '" fill="none" stroke="' + selected.color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' + dots +
+      '<text x="' + x(0) + '" y="' + (H - 6) + '" font-size="9" fill="currentColor" opacity=".7">' + fmt(first.d) + '</text>' +
+      '<text x="' + x(pts.length - 1) + '" y="' + (H - 6) + '" font-size="9" text-anchor="end" fill="currentColor" opacity=".7">' + fmt(last.d) + '</text></svg>' +
+      '<p class="text-xs font-bold">' + (diff > 0 ? 'עלייה של ' : diff < 0 ? 'ירידה של ' : 'ללא שינוי ') + (diff ? '<bdi>' + Math.abs(diff) + ' ' + cleanUserText(selected.unit) + '</bdi>' : '') + ' מאז ' + fmt(first.d) + '</p>';
+  }
+
   function renderSettingsAndCharts() {
     renderScheduleEditor();
     var metrics = getEnrichedLabMetrics();
@@ -2410,6 +2450,7 @@
     var updInp = document.getElementById('updateLabValInput');
     if (updLbl) updLbl.textContent = 'עדכון בדיקה (' + selected.short + '):';
     if (updInp) updInp.value = selected.current;
+    try { renderLabHistoryChart(selected); } catch (e) { console.warn('lab history', e); }
 
     // 2. Future Trajectory SVG Line Chart (Month 0 -> Month 3)
     var trajSvg = document.getElementById('labsTrajectorySvg');
@@ -2993,6 +3034,7 @@
       var mDef = defaultLabMetrics.find(function (m) { return m.key === action.labKey; });
       if (mDef) {
         state.labCurrentValues[action.labKey] = action.amount;
+        recordLabPoint(action.labKey, action.amount);
         state.selectedLabMetric = action.labKey;
         playChime('tap');
         saveState();
@@ -5836,6 +5878,7 @@ var BIOMARKERS = [
 
         if (existsInDefaults) {
           state.labCurrentValues[it.key] = numVal;
+          recordLabPoint(it.key, numVal);
           if (it.unit) {
             defaultLabMetrics.forEach(function (m) {
               if (m.key === it.key) m.unit = it.unit;
@@ -5855,6 +5898,7 @@ var BIOMARKERS = [
             note: it.explain || 'חולץ אוטומטית מקובץ בדיקות הדם'
           });
           state.labCurrentValues[it.key] = numVal;
+          recordLabPoint(it.key, numVal);
           synced++;
         }
       });
@@ -6691,6 +6735,7 @@ var BIOMARKERS = [
         var v = parseFloat(labValInp.value);
         if (isNaN(v) || v < 0) return;
         state.labCurrentValues[state.selectedLabMetric] = v;
+        recordLabPoint(state.selectedLabMetric, v);
         playChime('tap');
         saveState();
         renderSettingsAndCharts();
