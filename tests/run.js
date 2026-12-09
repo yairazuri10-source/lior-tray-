@@ -324,6 +324,39 @@ async function main() {
     await ctx.close();
   }
 
+  // 18. A sync conflict merges both devices' changes instead of dropping the local ones
+  {
+    const { ctx, page, errors } = await openPage(browser, base, { seed: { pillInventory: { supp_d3: 55 } } });
+    const posts = [];
+    let n = 0;
+    await ctx.route('**/api/sync', async (route) => {
+      const req = route.request();
+      if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, payload: null, updatedAt: null }) });
+      n++;
+      const body = JSON.parse(req.postData() || '{}');
+      posts.push(body);
+      if (n === 1) {
+        const local = JSON.parse(body.payload.mainStateRaw);
+        const remote = JSON.parse(JSON.stringify(local));
+        const day = remote.days[new Date().getDay()];
+        day.checkedSupplements = { supp_b12: true };
+        day.waterCount = 2;
+        return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ ok: false, conflict: true, payload: { mainStateRaw: JSON.stringify(remote) }, updatedAt: '2030-01-01T00:00:00.000Z' }) });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, updatedAt: '2030-01-02T00:00:00.000Z' }) });
+    });
+    await page.goto(base + '/');
+    await page.waitForTimeout(800);
+    await page.evaluate(() => document.querySelector('[data-pill-toggle="supp_iron"]').click());
+    await page.waitForTimeout(2500);
+    const st = await readState(page);
+    const day = st.days[new Date().getDay()];
+    const last = posts[posts.length - 1];
+    const lastDay = JSON.parse(last.payload.mainStateRaw).days[new Date().getDay()];
+    check('sync conflict keeps both devices\' changes', posts.length >= 2 && day.checkedSupplements.supp_iron && day.checkedSupplements.supp_b12 && lastDay.checkedSupplements.supp_iron && lastDay.checkedSupplements.supp_b12 && !errors.length, { posts: posts.length, day: day.checkedSupplements, lastDay: lastDay.checkedSupplements, errors });
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures ? '\n' + failures + ' check(s) FAILED' : '\nAll checks passed');
