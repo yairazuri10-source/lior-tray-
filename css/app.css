@@ -3675,7 +3675,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { border-color
 
 /* ---------- Header: calm, two actions + title ---------- */
 @media (max-width: 1099px) {
-  #soundToggleBtn, #themeToggleBtn, #headerStreakBtn, #mobileMenuToggleBtn, #mobileActiveTabBtn { display: none !important; }
+  #mobileMenuToggleBtn, #mobileActiveTabBtn { display: none !important; }
 }
 @media (max-width: 1099px) {
   html body header.glass-header h1 { display: block !important; font-size: var(--fs-lg) !important; line-height: 1.2; letter-spacing: -0.01em; }
@@ -3974,3 +3974,20 @@ body.dark-theme .adh-cal-nav { color: #DDD6FE; }
 body.dark-theme .pr-time { color: var(--brand-light); }
 .hdr-pill, .hero-extras-toggle, .tab-seg-btn { min-height: 44px; }
 #sideNavDrawer .side-section-label { color: #C4B5FD !important; opacity: .85; }
+
+/* HEADER ON PHONES: all five actions (theme, sound, bell, today %, streak) fit next to the title */
+@media (max-width: 520px) {
+  html body header.glass-header .header-toolbar { gap: 6px !important; }
+  html body header.glass-header .hdr-icon-btn { width: 40px !important; height: 40px !important; min-width: 40px !important; min-height: 40px !important; }
+  html body header.glass-header .hdr-pill { height: 40px !important; min-height: 40px !important; padding: 0 9px !important; gap: 5px !important; }
+  html body header.glass-header h1 { font-size: 15px !important; }
+  html body header.glass-header .min-w-0 { min-width: 0; }
+}
+@media (max-width: 430px) {
+  /* The logo identifies the app; the five actions get the room. */
+  html body header.glass-header h1, html body header.glass-header #headerDateSub { display: none !important; }
+}
+@media (max-width: 400px) {
+  html body header.glass-header .header-toolbar { gap: 4px !important; }
+  html body header.glass-header .hdr-pill { padding: 0 7px !important; }
+}

@@ -51,9 +51,22 @@ function applyCors(req, res, methods) {
   return false;
 }
 
+// A request made by the app's own page: the browser marks it same-origin, and the origin/referer is ours.
+// Browsers set Sec-Fetch-Site themselves, so another website cannot fake it (a hand-written script can).
+function isOwnAppRequest(req) {
+  const h = req.headers || {};
+  if (String(h['sec-fetch-site'] || '').toLowerCase() !== 'same-origin') return false;
+  let origin = h.origin || '';
+  if (!origin && h.referer) {
+    try { origin = new URL(h.referer).origin; } catch (e) { origin = ''; }
+  }
+  return isAllowedOrigin(origin);
+}
+
 function hasAppAccess(req) {
   const code = (process.env.APP_ACCESS_CODE || '').replace(/\s+/g, '').toLowerCase();
   if (!code) return true; // not configured yet
+  if (isOwnAppRequest(req)) return true;
   const sent = (req.headers && (req.headers['x-lior-key'] || '')) || '';
   // Phones auto-capitalize the first letter, so the code is case-insensitive.
   return safeEqual(String(sent).replace(/\s+/g, '').toLowerCase(), code);
@@ -105,6 +118,7 @@ function supabaseConfig() {
 module.exports = {
   applyCors,
   hasAppAccess,
+  isOwnAppRequest,
   hasCronAccess,
   denied,
   parseJsonBody,
