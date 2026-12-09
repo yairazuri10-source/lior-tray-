@@ -18,8 +18,12 @@
 
   /* Text that the user types (or that arrives through cloud sync) is rendered with innerHTML
      in many places. Neutralise markup characters once, at the data boundary. */
+  /* Failures that are safe to ignore (storage blocked, optional browser API missing) are still visible in the console. */
+  function ltWarn(e) { try { console.debug('[lior-tray]', e && e.message ? e.message : e); } catch (_) { /* console unavailable */ } }
+
   function cleanUserText(v) {
-    return String(v == null ? '' : v).replace(/[<>]/g, '').replace(/"/g, '״').replace(/`/g, "'");
+    // No tags, no quotes that could close an attribute, and no HTML entities (&lt; etc.) that decode back into markup.
+    return String(v == null ? '' : v).replace(/[<>]/g, '').replace(/"/g, '״').replace(/[`']/g, '’').replace(/&(#?\w+;)/g, '＆$1');
   }
   function sanitizeDeep(v, depth) {
     depth = depth || 0;
@@ -44,7 +48,7 @@
           supplementsData.push(item);
         });
       }
-    } catch (e) {}
+    } catch (e) { ltWarn(e); }
   }
 
   function persistCustomSupplements() {
@@ -53,7 +57,7 @@
         window.__ltStorage.set(CUSTOM_SUPPS_STORAGE_KEY, JSON.stringify(supplementsData));
         if (typeof window.__scheduleCloudPush === 'function') window.__scheduleCloudPush();
       }
-    } catch (e) {}
+    } catch (e) { ltWarn(e); }
   }
 
   loadCustomSupplementsIntoProtocol();
@@ -672,7 +676,7 @@
   function saveLocalUiOnly() {
     try {
       window.__ltStorage.set(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {}
+    } catch (e) { ltWarn(e); }
   }
 
   function saveState() {
@@ -2967,7 +2971,7 @@
           if (p && Array.isArray(p.items) && p.items.length > 0) {
             return '<span class="status-ok-box px-2 py-0.5 rounded-full text-[10px] font-black">🧪 ' + p.items.length + ' בדיקות דם מה-PDF מסונכרנות</span>';
           }
-        } catch (e) {}
+        } catch (e) { ltWarn(e); }
         return '';
       })() +
       '<span class="text-[var(--text-main)]">💧 מים: ' + (todayObj.waterCount || 0) + '/' + (state.waterGoal || 10) + '</span>' +
@@ -3269,7 +3273,7 @@
     function close() {
       ov.hidden = true;
       document.removeEventListener('keydown', onKey);
-      try { localStorage.setItem('lior_tray_onboarded', '1'); } catch (e) {}
+      try { localStorage.setItem('lior_tray_onboarded', '1'); } catch (e) { ltWarn(e); }
       if (lastFocus && lastFocus.focus) lastFocus.focus();
     }
     function saveTimes() {
@@ -4555,7 +4559,7 @@
       b.classList.toggle('active', active);
       if (active) {
         b.classList.remove('tray-elevated');
-        try { b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) {}
+        try { b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) { ltWarn(e); }
       } else {
         b.classList.add('tray-elevated');
       }
@@ -4576,7 +4580,7 @@
     if (!switchTab.__fromHistory && window.history && history.pushState) {
       try {
         if (!history.state || history.state.ltTab !== tabName) history.pushState({ ltTab: tabName }, '', '#' + tabName);
-      } catch (e) {}
+      } catch (e) { ltWarn(e); }
     }
     if (typeof window.closeSideNav === 'function') window.closeSideNav();
     if (typeof window.syncSideNavUI === 'function') window.syncSideNavUI(tabName);
@@ -4619,7 +4623,7 @@
       }
       if (typeof window.__reloadScannedLabsFromStorage === 'function') window.__reloadScannedLabsFromStorage();
       renderAll();
-    } catch (e) {}
+    } catch (e) { ltWarn(e); }
   };
 
 
@@ -5825,7 +5829,7 @@ var BIOMARKERS = [
           if (window.__ltSanitizeDeep) window.__ltSanitizeDeep(parsed);
           currentScannedState = parsed;
         }
-      } catch (e) {}
+      } catch (e) { ltWarn(e); }
     }
 
     var LAB_HISTORY_KEY = 'lior_tray_lab_prev_scan_v1';
@@ -5838,7 +5842,7 @@ var BIOMARKERS = [
           var parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object') prevLabValuesMap = window.__ltSanitizeDeep ? window.__ltSanitizeDeep(parsed) : parsed;
         }
-      } catch (e) {}
+      } catch (e) { ltWarn(e); }
     }
 
     function archiveCurrentAsPreviousIfDifferent(newItems) {
@@ -5858,7 +5862,7 @@ var BIOMARKERS = [
           prevLabValuesMap = prevMap;
           if (window.__ltStorage) window.__ltStorage.set(LAB_HISTORY_KEY, JSON.stringify(prevLabValuesMap));
         }
-      } catch (e) {}
+      } catch (e) { ltWarn(e); }
     }
 
     function saveScannedLabs() {
@@ -5867,7 +5871,7 @@ var BIOMARKERS = [
           window.__ltStorage.set(SCANNED_STORAGE_KEY, JSON.stringify(currentScannedState));
           if (typeof window.__scheduleCloudPush === 'function') window.__scheduleCloudPush();
         }
-      } catch (e) {}
+      } catch (e) { ltWarn(e); }
     }
 
     function findBiomarkerDef(key) {
@@ -6274,27 +6278,27 @@ var BIOMARKERS = [
     // First run: short onboarding (skipped when opened from a notification link).
     try {
       if (!localStorage.getItem('lior_tray_onboarded') && !location.search) setTimeout(openOnboarding, 600);
-    } catch (e) {}
+    } catch (e) { ltWarn(e); }
     // Opened from a supplement notification: ?take=<id> marks it, ?focus=<id> highlights it.
     setTimeout(function () {
       var qs;
       try { qs = new URLSearchParams(location.search); } catch (e) { return; }
       var takeId = qs.get('take'), focusId = qs.get('focus');
       if (qs.get('lowstock') === '1') {
-        try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+        try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) { ltWarn(e); }
         var note = executeAssistantAction({ type: 'add_low_stock_to_shop' }, true);
         switchTab('recipes');
         showToast(note || 'המלאי נבדק');
         return;
       }
       if (qs.get('inventory') === '1') {
-        try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+        try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) { ltWarn(e); }
         var invSeg = document.querySelector('[data-seg-target="metricsInventoryPanel"]');
         if (invSeg) invSeg.click();
         return;
       }
       if (!takeId && !focusId) return;
-      try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) {}
+      try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) { ltWarn(e); }
       var sid = takeId || focusId;
       var supp = supplementsData.find(function (x) { return x.id === sid; });
       if (!supp) return;
@@ -6337,7 +6341,7 @@ var BIOMARKERS = [
       var h = (location.hash || '').replace('#', '');
       if (h && KNOWN_TABS.indexOf(h) === -1) return;
       if (h) state.activeTab = h;
-      try { history.replaceState({ ltTab: state.activeTab || 'today' }, '', '#' + (state.activeTab || 'today')); } catch (e) {}
+      try { history.replaceState({ ltTab: state.activeTab || 'today' }, '', '#' + (state.activeTab || 'today')); } catch (e) { ltWarn(e); }
     })();
 
     function jumpToScheduleEditor() {
@@ -6987,7 +6991,7 @@ var BIOMARKERS = [
           cookWakeLockSentinel.release();
           cookWakeLockSentinel = null;
         }
-      } catch (e) {}
+      } catch (e) { ltWarn(e); }
     }
 
     function renderCookModalSteps(rec) {
@@ -7150,7 +7154,7 @@ var BIOMARKERS = [
           }
         }
       }
-    } catch (e) {}
+    } catch (e) { ltWarn(e); }
 
     var keyInput = document.getElementById('geminiApiKeyInput');
     var saveKeyBtn = document.getElementById('saveGeminiKeyBtn');
@@ -7321,7 +7325,7 @@ var BIOMARKERS = [
       var activeBtn = document.querySelector('#sideNavDrawer .tab-btn.active');
       var initTab = activeBtn ? activeBtn.getAttribute('data-tab') : 'today';
       if (typeof window.syncSideNavUI === 'function') window.syncSideNavUI(initTab || 'today');
-    } catch (e) {}
+    } catch (e) { ltWarn(e); }
   })();
 
   // ====================================================================
@@ -7633,7 +7637,7 @@ var BIOMARKERS = [
         } else {
           btn.textContent = 'הפעל התראות לטלפון';
         }
-      } catch (e) {}
+      } catch (e) { ltWarn(e); }
     }
 
     btn.addEventListener('click', async function () {
@@ -7896,7 +7900,7 @@ var BIOMARKERS = [
       if (prefsSeg) prefsSeg.click();
       card.classList.remove('hidden');
       setTimeout(function () {
-        try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+        try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { ltWarn(e); }
       }, 120);
     }
 
@@ -7914,7 +7918,7 @@ var BIOMARKERS = [
           window.history.replaceState(null, '', window.location.pathname + window.location.search);
         }
       }
-    } catch (e) {}
+    } catch (e) { ltWarn(e); }
 
     // Unlock via 5 quick taps on the purple brand logo (header or sidebar)
     var tapCount = 0;

@@ -310,6 +310,20 @@ async function main() {
     await ctx.close();
   }
 
+  // 17. Text from outside cannot turn into markup via entities or quotes
+  {
+    const { ctx, page, errors } = await openPage(browser, base, {
+      seed: { activeTab: 'recipes', recipesSubTab: 'shopping', shoppingList: [{ id: 'y', name: "&lt;img src=x onerror=window.pwned2()&gt;' onfocus='x", cat: 'אחר', qty: 1, checked: false }] },
+    });
+    let fired = false;
+    await page.exposeFunction('pwned2', () => { fired = true; });
+    await page.goto(base + '/#recipes');
+    await page.waitForTimeout(800);
+    const imgs = await page.evaluate(() => document.querySelectorAll('#tab-recipes img[src="x"]').length);
+    check('entities and quotes stay plain text', !fired && imgs === 0 && !errors.length, { fired, imgs, errors });
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures ? '\n' + failures + ' check(s) FAILED' : '\nAll checks passed');
