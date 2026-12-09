@@ -1291,6 +1291,7 @@
           <button id="enablePushNotifBtn" type="button" class="btn-primary text-xs px-4 py-2.5 rounded-xl font-black cursor-pointer shrink-0">
             הפעל התראות לטלפון
           </button>
+          <button id="replayOnboardingBtn" type="button" class="w-full text-start text-xs font-bold brand-text hover:underline cursor-pointer">הצגת מסך ההדרכה שוב ←</button>
         </div>
         <!-- 3. PERSONAL SETTINGS & REAL CALENDAR STREAK & BACKUP -->
       <div class="tray-card p-5 sm:p-6 space-y-4">
@@ -1583,6 +1584,38 @@
       </div>
     </section>
   </main>
+
+  <!-- First-run onboarding (3 short steps, every step skippable) -->
+  <div id="onboardOverlay" class="onb-overlay" hidden>
+    <div class="onb-sheet" role="dialog" aria-modal="true" aria-labelledby="onbTitle">
+      <div class="onb-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+      <section class="onb-step" data-step="0">
+        <div class="onb-emoji" aria-hidden="true">🌅</div>
+        <h2 id="onbTitle" class="onb-title">ברוכה הבאה ל-LIOR TRAY</h2>
+        <p class="onb-text">נתאים את שעות הכדורים והארוחות לשגרה שלך. מתי את בדרך כלל קמה והולכת לישון?</p>
+        <div class="onb-fields">
+          <label class="onb-field"><span>שעת קימה</span><input id="onbWake" type="time" value="07:00"></label>
+          <label class="onb-field"><span>שעת שינה</span><input id="onbSleep" type="time" value="23:00"></label>
+        </div>
+      </section>
+      <section class="onb-step" data-step="1" hidden>
+        <div class="onb-emoji" aria-hidden="true">📲</div>
+        <h2 class="onb-title">התקנה למסך הבית</h2>
+        <p id="onbInstallText" class="onb-text">כך האפליקציה נפתחת במסך מלא, עובדת גם בלי אינטרנט ויכולה לשלוח תזכורות.</p>
+        <button id="onbInstallBtn" type="button" class="btn-primary onb-action" hidden>התקנה עכשיו</button>
+      </section>
+      <section class="onb-step" data-step="2" hidden>
+        <div class="onb-emoji" aria-hidden="true">🔔</div>
+        <h2 class="onb-title">תזכורות בזמן</h2>
+        <p id="onbNotifText" class="onb-text">נשלח התראה כשמגיע זמן כדור, ואפשר לסמן "לקחתי" ישירות מההתראה.</p>
+        <button id="onbNotifBtn" type="button" class="btn-primary onb-action">הפעלת התראות</button>
+      </section>
+      <div class="onb-footer">
+        <button id="onbSkipBtn" type="button" class="onb-link">דילוג</button>
+        <button id="onbNextBtn" type="button" class="btn-primary onb-next">המשך</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Printable doctor report (filled on demand, visible only when printing) -->
   <section id="doctorReport" class="doctor-report" aria-hidden="true"></section>
@@ -5217,6 +5250,96 @@
         if (next) { next.disabled = adhCalMonthOffset >= 0; next.onclick = function () { if (adhCalMonthOffset < 0) { adhCalMonthOffset++; if (detail) detail.textContent = ''; renderAdherenceCalendar(); } }; }
       }
 
+      /* ---------- First-run onboarding ---------- */
+      var deferredInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredInstallPrompt = e; });
+      function isStandaloneApp() {
+        return !!((navigator && navigator.standalone) || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+      }
+      function openOnboarding() {
+        var ov = document.getElementById('onboardOverlay');
+        if (!ov) return;
+        var steps = ov.querySelectorAll('.onb-step');
+        var dots = ov.querySelectorAll('.onb-dots span');
+        var nextBtn = document.getElementById('onbNextBtn');
+        var skipBtn = document.getElementById('onbSkipBtn');
+        var sched = state.customSchedule || {};
+        document.getElementById('onbWake').value = sched.wakeTime || '07:00';
+        document.getElementById('onbSleep').value = sched.sleepTime || '23:00';
+        var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '');
+        var order = [0, 1, 2].filter(function (i) { return i !== 1 || !isStandaloneApp(); });
+        var pos = 0;
+        var lastFocus = document.activeElement;
+
+        var installBtn = document.getElementById('onbInstallBtn');
+        var installText = document.getElementById('onbInstallText');
+        if (isIOS) {
+          installText.textContent = 'באייפון: לחצי על כפתור השיתוף (הריבוע עם החץ) בספארי, ואז "הוספה למסך הבית". אחר כך פתחי את האפליקציה מהאייקון.';
+        } else if (deferredInstallPrompt) {
+          installBtn.hidden = false;
+          installBtn.onclick = function () {
+            var p = deferredInstallPrompt; deferredInstallPrompt = null;
+            p.prompt();
+            p.userChoice.then(function (c) { installBtn.hidden = true; if (c && c.outcome === 'accepted') showToast('האפליקציה הותקנה ✓'); }).catch(function () {});
+          };
+        } else {
+          installText.textContent = 'בתפריט הדפדפן בחרי "התקנת אפליקציה" או "הוספה למסך הבית".';
+        }
+
+        var notifBtn = document.getElementById('onbNotifBtn');
+        var notifText = document.getElementById('onbNotifText');
+        var perm = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+        if (perm === 'granted') { notifBtn.hidden = true; notifText.textContent = 'ההתראות כבר פעילות במכשיר הזה ✓'; }
+        else if (isIOS && !isStandaloneApp()) { notifBtn.hidden = true; notifText.textContent = 'באייפון אפשר להפעיל התראות רק אחרי ההתקנה למסך הבית. פתחי את האפליקציה מהאייקון, ושם תופיע האפשרות.'; }
+        notifBtn.onclick = function () {
+          var real = document.getElementById('enablePushNotifBtn');
+          if (real) real.click();
+          setTimeout(function () { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') { notifBtn.hidden = true; notifText.textContent = 'ההתראות הופעלו ✓'; } }, 2500);
+        };
+
+        function show() {
+          var cur = order[pos];
+          steps.forEach(function (st) { st.hidden = +st.getAttribute('data-step') !== cur; });
+          dots.forEach(function (d, i) { d.style.display = i < order.length ? '' : 'none'; d.classList.toggle('on', i === pos); });
+          nextBtn.textContent = pos === order.length - 1 ? 'סיום' : 'המשך';
+          var title = steps[cur].querySelector('.onb-title');
+          if (title) { title.setAttribute('tabindex', '-1'); title.focus(); }
+        }
+        function close() {
+          ov.hidden = true;
+          document.removeEventListener('keydown', onKey);
+          try { localStorage.setItem('lior_tray_onboarded', '1'); } catch (e) {}
+          if (lastFocus && lastFocus.focus) lastFocus.focus();
+        }
+        function saveTimes() {
+          var w = document.getElementById('onbWake').value, sl = document.getElementById('onbSleep').value;
+          if (!w || !sl || (w === (sched.wakeTime || '07:00') && sl === (sched.sleepTime || '23:00'))) return;
+          state.customSchedule = Object.assign({}, DEFAULT_CUSTOM_SCHEDULE, computeAutoMetabolicSchedule(w, sl));
+          applyCustomScheduleToProtocol();
+          saveState();
+          renderAll();
+          showToast('השעות הותאמו לקימה ב-' + w + ' ✓');
+        }
+        function onKey(e) {
+          if (e.key === 'Escape') { close(); return; }
+          if (e.key !== 'Tab') return;
+          var f = [].filter.call(ov.querySelectorAll('button, input'), function (el) { return !el.hidden && el.offsetParent !== null; });
+          if (!f.length) return;
+          if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+          else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+        }
+        nextBtn.onclick = function () {
+          if (order[pos] === 0) saveTimes();
+          if (pos >= order.length - 1) { close(); return; }
+          pos++; show();
+        };
+        skipBtn.onclick = close;
+        document.addEventListener('keydown', onKey);
+        ov.hidden = false;
+        show();
+      }
+      window.__ltOpenOnboarding = openOnboarding;
+
       /* ---------- Doctor report: last N days, printable / save as PDF ---------- */
       function buildDoctorReport(daysBack) {
         var box = document.getElementById('doctorReport');
@@ -8165,6 +8288,12 @@ var BIOMARKERS = [
         });
         var bnavMore = document.getElementById('bnavMoreBtn');
         if (bnavMore) bnavMore.onclick = function () { if (typeof window.openSideNav === 'function') window.openSideNav(); };
+        var replayOnb = document.getElementById('replayOnboardingBtn');
+        if (replayOnb) replayOnb.onclick = openOnboarding;
+        // First run: short onboarding (skipped when opened from a notification link).
+        try {
+          if (!localStorage.getItem('lior_tray_onboarded') && !location.search) setTimeout(openOnboarding, 600);
+        } catch (e) {}
         // Opened from a supplement notification: ?take=<id> marks it, ?focus=<id> highlights it.
         setTimeout(function () {
           var qs;
