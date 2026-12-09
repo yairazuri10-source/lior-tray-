@@ -1536,7 +1536,7 @@
           '<div class="flex items-start justify-between gap-2">' +
             '<div class="min-w-0">' +
               '<div class="flex items-center gap-1.5 flex-wrap">' +
-                '<h4 class="text-sm font-black truncate">' + st.shortLabel + '</h4>' +
+                '<h4 class="text-sm font-black wrap-text">' + st.shortLabel + '</h4>' +
                 (isLiveNow ? '<span class="text-[9px] font-black px-2 py-0.5 rounded-full bg-[#5B21B6] text-white">עכשיו</span>' : '') +
                 (isMissed && !isDone ? '<span class="text-[9px] font-black px-2 py-0.5 rounded-full status-warn-box">⚠️ פוספס</span>' : '') +
               '</div>' +
@@ -1642,8 +1642,9 @@
             '<div class="flex items-center gap-3 min-w-0">' +
               '<div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 ' + s.badgeBg + '">' + s.icon + '</div>' +
               '<div class="min-w-0">' +
-                '<div class="text-sm font-black truncate">' + s.shortName + '</div>' +
-                '<div class="text-[11px] font-bold truncate brand-text">' + s.brand + ' • ' + s.dose + '</div>' +
+                '<div class="text-sm font-black wrap-text">' + s.shortName + '</div>' +
+                '<div class="text-[12px] font-bold wrap-text brand-text">' + s.dose + '</div>' +
+                '<div class="text-[11px] font-semibold wrap-text text-[var(--text-muted)]" dir="ltr" style="text-align:right">' + s.brand + '</div>' +
               '</div>' +
             '</div>' +
             '<div class="flex flex-col items-end gap-1 shrink-0">' +
@@ -2230,8 +2231,8 @@
             '<div class="flex items-center gap-2 min-w-0">' +
               '<div class="w-8 h-8 rounded-xl pill-icon-tile flex items-center justify-center text-base shrink-0">' + d.icon + '</div>' +
               '<div class="min-w-0">' +
-                '<div class="text-xs font-black truncate">' + d.label + '</div>' +
-                '<div class="text-[10px] font-semibold text-[var(--text-muted)] truncate">' + d.sub + '</div>' +
+                '<div class="text-xs font-black wrap-text">' + d.label + '</div>' +
+                '<div class="text-[10px] font-semibold text-[var(--text-muted)] wrap-text">' + d.sub + '</div>' +
               '</div>' +
             '</div>' +
             badgeHtml +
@@ -2528,8 +2529,8 @@
                 '<div class="absolute inset-0 flex items-center justify-center text-xs font-black tabular-nums">' + qty + '</div>' +
               '</div>' +
               '<div class="min-w-0">' +
-                '<div class="text-xs font-black truncate">' + s.icon + ' ' + s.shortName.split(' (')[0] + '</div>' +
-                '<div class="text-[10px] text-[var(--text-muted)] font-bold truncate">' + s.brand + '</div>' +
+                '<div class="text-xs font-black wrap-text">' + s.icon + ' ' + s.shortName.split(' (')[0] + '</div>' +
+                '<div class="text-[10px] text-[var(--text-muted)] font-bold wrap-text">' + s.brand + '</div>' +
                 '<div class="text-[10px] font-black mt-0.5 ' + (low ? 'text-[var(--warn-text)]' : 'brand-text') + '">' +
                   (low ? '⚠️ מלאי נמוך — הזמיני בקרוב!' : '✓ מספיק לכ-' + qty + ' ימים') +
                 '</div>' +
@@ -4825,8 +4826,8 @@
       card.innerHTML =
         '<div class="sm-vit-main-row">' +
           '<div class="min-w-0 flex-1">' +
-            '<div class="text-xs sm:text-sm font-black truncate">' + (s.shortName || '') + '</div>' +
-            '<div class="text-[11px] text-[var(--text-muted)] truncate">' + (s.dose || '') + '</div>' +
+            '<div class="text-xs sm:text-sm font-black wrap-text">' + (s.shortName || '') + '</div>' +
+            '<div class="text-[11px] text-[var(--text-muted)] wrap-text">' + (s.dose || '') + '</div>' +
           '</div>' +
           '<input type="time" class="input-base sm-vit-time-inp" value="' + (s.dueTimeStr || '08:00') + '" aria-label="שעת נטילה" />' +
           '<button type="button" class="sm-vit-edit-btn" title="ערוך שם, מינון או הסר">' +
@@ -5894,7 +5895,7 @@ var BIOMARKERS = [
         row.innerHTML =
           '<div class="min-w-0 flex-1">' +
             '<div class="text-xs sm:text-[13px] font-bold leading-snug">' + (it.label || it.key) + '</div>' +
-            (it.explain ? '<div class="text-[11px] text-[var(--text-muted)] truncate">' + it.explain + '</div>' : '') +
+            (it.explain ? '<div class="text-[11px] text-[var(--text-muted)] wrap-text">' + it.explain + '</div>' : '') +
           '</div>' +
           gaugeHtml +
           (function () {
