@@ -241,6 +241,24 @@ async function main() {
     check('controls have accessible names', missing.length === 0, missing.slice(0, 12));
   }
 
+  // 13. Overlays keep focus inside and give it back on close
+  {
+    const { ctx, page, errors } = await openPage(browser, base, {});
+    await page.goto(base + '/');
+    await page.waitForTimeout(700);
+    await page.focus('#bnavMoreBtn');
+    await page.click('#bnavMoreBtn');
+    await page.waitForTimeout(400);
+    const inside = () => page.evaluate(() => document.getElementById('sideNavDrawer').contains(document.activeElement));
+    let allInside = await inside();
+    for (let i = 0; i < 25; i++) { await page.keyboard.press('Tab'); allInside = allInside && (await inside()); }
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    const back = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    check('drawer traps focus and restores it on close', allInside && back === 'bnavMoreBtn' && !errors.length, { allInside, back, errors });
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures ? '\n' + failures + ' check(s) FAILED' : '\nAll checks passed');
