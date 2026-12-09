@@ -3951,3 +3951,21 @@ body.dark-theme .adh-cal-nav { color: #DDD6FE; }
 .shop-del:hover, .shop-del:active { color: #E11D48; background: var(--danger-bg); }
 
 .wrap-text { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+
+/* REMINDERS: the "repeats daily" tag is a small chip, not a card */
+#remindersScheduleGrid .rounded-full.tray-card {
+  padding: 2px 10px !important;
+  min-height: 0 !important;
+  box-shadow: none !important;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* MOTION: short, purposeful transitions (all disabled under reduced motion above) */
+.pill-row, .shop-row { transition: background-color .25s ease, border-color .25s ease, opacity .25s ease; }
+.pr-check { transition: background-color .2s ease, border-color .2s ease, transform .15s ease, box-shadow .2s ease; }
+.pill-row.is-done .pr-check svg { animation: prCheckPop .28s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes prCheckPop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.bnav-btn { transition: color .2s ease, background-color .2s ease, transform .15s ease; }
+.bnav-btn:active { transform: scale(.94); }
+.kpi-cell .kpi-bar, .kpi-fill { transition: width .5s cubic-bezier(.22,1,.36,1); }
