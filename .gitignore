@@ -1,0 +1,9 @@
+node_modules/
+*.log
+.DS_Store
+.vercel/
+test-results/
+tests/out/
+# local screenshots / scratch
+/*.png
+/shots/
