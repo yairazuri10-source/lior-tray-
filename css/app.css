@@ -3931,3 +3931,21 @@ body.dark-theme .adh-cal-nav { color: #DDD6FE; }
 .pr-half.on { background: var(--brand); border-color: var(--brand); color: #fff; }
 .pr-brand { font-size: 12px; font-weight: 700; color: var(--text-muted); opacity: .85; text-align: right; }
 #tab-today.home-clean-mode .pr-brand { display: block; }
+
+/* Shopping rows */
+.shop-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 4px; border-radius: 16px; background: var(--bg-main); border: 1px solid var(--border-subtle); transition: opacity .2s; }
+.shop-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 8px; background: none; border: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.shop-check { width: 28px; height: 28px; flex-shrink: 0; border-radius: 99px; border: 2.5px solid var(--border-strong); background: var(--bg-card); color: transparent; display: flex; align-items: center; justify-content: center; transition: background .15s, border-color .15s; }
+.shop-check svg { width: 16px; height: 16px; }
+.shop-name { font-size: 15px; font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
+.shop-row.is-checked { opacity: .55; }
+.shop-row.is-checked .shop-name { text-decoration: line-through; }
+.shop-row.is-checked .shop-check { background: var(--brand); border-color: var(--brand); color: #fff; }
+.shop-stepper { display: flex; align-items: center; flex-shrink: 0; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--bg-card); overflow: hidden; }
+.shop-stepper button { width: 34px; height: 40px; font-size: 18px; font-weight: 900; line-height: 1; display: flex; align-items: center; justify-content: center; color: var(--brand); background: none; border: 0; cursor: pointer; }
+.shop-stepper button:disabled { opacity: .3; cursor: default; }
+.shop-stepper button:active:not(:disabled) { background: var(--brand-soft); }
+.shop-qty { min-width: 26px; text-align: center; font-size: 14px; font-weight: 900; }
+.shop-del { width: 36px; height: 40px; flex-shrink: 0; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); background: none; border: 0; cursor: pointer; }
+.shop-del svg { width: 19px; height: 19px; }
+.shop-del:hover, .shop-del:active { color: #E11D48; background: var(--danger-bg); }

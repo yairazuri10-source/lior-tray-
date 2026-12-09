@@ -593,6 +593,9 @@
         if (state.yairDailyNote) state.yairDailyNote = cleanUserText(state.yairDailyNote);
         if (state.history) sanitizeDeep(state.history);
         if (!state.shoppingCatFilter) state.shoppingCatFilter = 'all';
+        // Search/filter are per-visit view settings. Restoring them hid recipes with no visible reason.
+        state.recipeSearch = '';
+        state.recipeFilter = 'all';
         if (!Array.isArray(state.favoriteRecipes)) state.favoriteRecipes = def.favoriteRecipes;
         if (!Array.isArray(state.expandedRecipeIds)) state.expandedRecipeIds = [];
         if (!state.labCurrentValues) state.labCurrentValues = def.labCurrentValues;
@@ -1774,15 +1777,20 @@
       return true;
     });
 
+    var searchInp = document.getElementById('recipeSearchInput');
+    if (searchInp && searchInp.value !== (state.recipeSearch || '')) searchInp.value = state.recipeSearch || '';
+    var isFiltering = !!q || state.recipeFilter !== 'all';
     var countBadge = document.getElementById('recipesCountBadge');
-    if (countBadge) countBadge.textContent = filtered.length + ' מתכונים';
+    if (countBadge) countBadge.textContent = isFiltering ? (filtered.length + ' מתוך ' + recipesCatalog.length) : (recipesCatalog.length + ' מתכונים');
+    var resetBtn = document.getElementById('recipeResetFiltersBtn');
+    if (resetBtn) resetBtn.classList.toggle('hidden', !isFiltering);
 
     var grid = document.getElementById('recipesGrid');
     if (!grid) return;
     grid.innerHTML = '';
 
     if (filtered.length === 0) {
-      grid.innerHTML = '<div class="md:col-span-2 lg:col-span-3 tray-card p-6 text-center text-xs text-[var(--text-muted)] font-bold">לא נמצאו מתכונים לחיפוש הזה — נסי לנקות את הסינון.</div>';
+      grid.innerHTML = '<div class="md:col-span-2 lg:col-span-3 tray-card p-6 text-center text-xs text-[var(--text-muted)] font-bold">לא נמצאו מתכונים לסינון הזה. לחצי על "הצגת כל המתכונים" כדי לראות את כולם.</div>';
       return;
     }
 
@@ -1791,6 +1799,7 @@
       var isExpanded = state.expandedRecipeIds.indexOf(r.id) !== -1;
       var card = document.createElement('div');
       card.className = 'tray-card overflow-hidden flex flex-col justify-between hover:border-[var(--border-strong)] transition';
+      card.setAttribute('data-recipe-card', r.id);
 
       var stepsHtml = '';
       if (isExpanded && Array.isArray(r.prepSteps)) {
@@ -1979,7 +1988,7 @@
                 (item.checked ? '✓' : '') +
               '</span>' +
               '<div class="min-w-0">' +
-                '<div class="text-sm sm:text-base font-black truncate ' + (item.checked ? 'line-through' : '') + '">' + item.name + '</div>' +
+                '<div class="text-base font-black leading-snug ' + (item.checked ? 'line-through' : '') + '">' + item.name + '</div>' +
                 '<div class="text-[11px] text-[var(--text-muted)] font-semibold">' + (item.cat || 'כללי') + ' • כמות: ' + (item.qty || 1) + '</div>' +
               '</div>' +
             '</button>' +
@@ -2045,21 +2054,21 @@
 
       items.forEach(function (item) {
         var row = document.createElement('div');
-        row.className = 'tray-elevated px-3 py-2 flex items-center justify-between gap-2 ' + (item.checked ? 'opacity-50' : '');
+        row.className = 'shop-row' + (item.checked ? ' is-checked' : '');
+        var nm = item.name;
         row.innerHTML =
-          '<button type="button" data-shop-toggle="' + item.id + '" class="flex items-center gap-2 text-right flex-1 min-w-0">' +
-            '<span class="w-5 h-5 rounded-md border flex items-center justify-center text-[11px] font-black shrink-0 ' +
-              (item.checked ? 'bg-[var(--brand)] text-white border-[var(--brand)]' : 'tray-card border-[var(--border-strong)]') + '">' +
-              (item.checked ? '✓' : '') +
-            '</span>' +
-            '<span class="text-xs font-bold truncate ' + (item.checked ? 'line-through' : '') + '">' + item.name + '</span>' +
+          '<button type="button" data-shop-toggle="' + item.id + '" class="shop-main" aria-pressed="' + (item.checked ? 'true' : 'false') + '" aria-label="' + (item.checked ? 'בטלי סימון: ' : 'סמני כנקנה: ') + nm + '">' +
+            '<span class="shop-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>' +
+            '<span class="shop-name">' + nm + '</span>' +
           '</button>' +
-          '<div class="flex items-center gap-1 shrink-0">' +
-            '<button type="button" data-shop-dec="' + item.id + '" class="w-6 h-6 rounded-lg tray-card text-xs font-black">−</button>' +
-            '<span class="text-xs font-black w-5 text-center tabular-nums">' + (item.qty || 1) + '</span>' +
-            '<button type="button" data-shop-inc="' + item.id + '" class="w-6 h-6 rounded-lg tray-card text-xs font-black">+</button>' +
-            '<button type="button" data-shop-del="' + item.id + '" class="w-6 h-6 rounded-lg text-xs text-rose-400 hover:bg-rose-500/10">✕</button>' +
-          '</div>';
+          '<div class="shop-stepper" role="group" aria-label="כמות: ' + nm + '">' +
+            '<button type="button" data-shop-dec="' + item.id + '" aria-label="הפחתת כמות: ' + nm + '"' + ((item.qty || 1) <= 1 ? ' disabled' : '') + '>−</button>' +
+            '<span class="shop-qty tabular-nums">' + (item.qty || 1) + '</span>' +
+            '<button type="button" data-shop-inc="' + item.id + '" aria-label="הוספת כמות: ' + nm + '">+</button>' +
+          '</div>' +
+          '<button type="button" data-shop-del="' + item.id + '" class="shop-del" aria-label="הסרת מהרשימה: ' + nm + '">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg>' +
+          '</button>';
         sec.appendChild(row);
       });
 
@@ -2099,9 +2108,17 @@
     box.querySelectorAll('[data-shop-del]').forEach(function (b) {
       b.onclick = function () {
         var id = b.getAttribute('data-shop-del');
-        state.shoppingList = state.shoppingList.filter(function (x) { return x.id !== id; });
+        var idx = state.shoppingList.findIndex(function (x) { return x.id === id; });
+        if (idx === -1) return;
+        var removed = state.shoppingList[idx];
+        state.shoppingList.splice(idx, 1);
         saveState();
         renderShoppingList();
+        showToast('הוסר: ' + removed.name, function () {
+          state.shoppingList.splice(Math.min(idx, state.shoppingList.length), 0, removed);
+          saveState();
+          renderShoppingList();
+        });
       };
     });
   }
@@ -4449,8 +4466,11 @@
       var keepTab = (state && state.activeTab) ? state.activeTab : 'today';
       var ilNow = typeof getIsraelTimeInfo === 'function' ? getIsraelTimeInfo() : null;
       if (typeof loadCustomSupplementsIntoProtocol === 'function') loadCustomSupplementsIntoProtocol();
+      var keepSearch = state ? state.recipeSearch : '', keepFilter = state ? state.recipeFilter : 'all';
       loadState();
       if (state) {
+        state.recipeSearch = keepSearch || '';
+        state.recipeFilter = keepFilter || 'all';
         state.activeTab = keepTab;
         if (ilNow && typeof ilNow.dayIndex === 'number') state.selectedDayIndex = ilNow.dayIndex;
       }
@@ -6467,6 +6487,14 @@ var BIOMARKERS = [
         renderRecipesTab();
       };
     }
+    var resetFiltersBtn = document.getElementById('recipeResetFiltersBtn');
+    if (resetFiltersBtn) {
+      resetFiltersBtn.onclick = function () {
+        state.recipeSearch = '';
+        state.recipeFilter = 'all';
+        renderRecipesTab();
+      };
+    }
     if (clearRecSearch && recSearch) {
       clearRecSearch.onclick = function () {
         recSearch.value = '';
@@ -6480,11 +6508,16 @@ var BIOMARKERS = [
         var pick = recipesCatalog[Math.floor(Math.random() * recipesCatalog.length)];
         if (!pick) return;
         state.recipeFilter = 'all';
-        state.recipeSearch = pick.title;
-        if (recSearch) recSearch.value = pick.title;
+        state.recipeSearch = '';
         if (state.expandedRecipeIds.indexOf(pick.id) === -1) state.expandedRecipeIds.push(pick.id);
         playChime('tap');
         renderRecipesTab();
+        var pickedCard = document.querySelector('[data-recipe-card="' + pick.id + '"]');
+        if (pickedCard) {
+          pickedCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          pickedCard.classList.add('pill-focus-flash');
+          setTimeout(function () { pickedCard.classList.remove('pill-focus-flash'); }, 2200);
+        }
         showToast('המלצת היום: ' + pick.emoji + ' ' + pick.title);
       };
     }
