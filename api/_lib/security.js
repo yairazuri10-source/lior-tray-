@@ -52,10 +52,11 @@ function applyCors(req, res, methods) {
 }
 
 function hasAppAccess(req) {
-  const code = (process.env.APP_ACCESS_CODE || '').trim();
+  const code = (process.env.APP_ACCESS_CODE || '').replace(/\s+/g, '').toLowerCase();
   if (!code) return true; // not configured yet
   const sent = (req.headers && (req.headers['x-lior-key'] || '')) || '';
-  return safeEqual(String(sent).trim(), code);
+  // Phones auto-capitalize the first letter, so the code is case-insensitive.
+  return safeEqual(String(sent).replace(/\s+/g, '').toLowerCase(), code);
 }
 
 function hasCronAccess(req) {

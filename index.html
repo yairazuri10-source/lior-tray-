@@ -63,7 +63,7 @@
         catch (e) { return false; }
       }
       function withCode(init) {
-        var code = window.__ltStorage.get(CODE_KEY);
+        var code = norm(window.__ltStorage.get(CODE_KEY));
         if (!code) return init;
         var o = Object.assign({}, init || {});
         var h = new Headers(o.headers || {});
@@ -71,28 +71,37 @@
         o.headers = h;
         return o;
       }
+      function norm(v) { return String(v || '').replace(/\s+/g, '').toLowerCase(); }
+      // Ask at most once per app session. A wrong code is cleared and we stop asking until the next launch,
+      // so the prompt can never loop on every sync.
       function askForCode() {
         if (declinedThisSession) return Promise.resolve(false);
         if (!pendingAsk) {
           pendingAsk = new Promise(function (resolve) {
             setTimeout(function () {
-              var v = window.prompt('כדי לסנכרן ולשלוח התראות צריך את קוד הגישה של האפליקציה (פעם אחת בכל מכשיר):', '');
-              v = (v || '').trim();
-              if (v) window.__ltStorage.set(CODE_KEY, v); else declinedThisSession = true;
-              pendingAsk = null;
+              declinedThisSession = true;
+              var v = norm(window.prompt('קוד הגישה של האפליקציה (פעם אחת בלבד במכשיר הזה):', ''));
+              if (v) window.__ltStorage.set(CODE_KEY, v);
               resolve(!!v);
             }, 0);
           });
         }
         return pendingAsk;
       }
-      window.__ltSetAccessCode = function (v) { window.__ltStorage.set(CODE_KEY, String(v || '').trim()); };
+      window.__ltSetAccessCode = function (v) { window.__ltStorage.set(CODE_KEY, norm(v)); };
       window.fetch = function (input, init) {
         if (!isApiUrl(input)) return nativeFetch(input, init);
         return nativeFetch(input, withCode(init)).then(function (res) {
           if (res.status !== 401) return res;
           return askForCode().then(function (gotCode) {
-            return gotCode ? nativeFetch(input, withCode(init)) : res;
+            if (!gotCode) return res;
+            return nativeFetch(input, withCode(init)).then(function (res2) {
+              if (res2.status === 401) {
+                window.__ltStorage.set(CODE_KEY, '');
+                if (typeof window.showToast === 'function') window.showToast('הקוד לא נכון. אפשר לנסות שוב בפתיחה הבאה של האפליקציה');
+              }
+              return res2;
+            });
           });
         });
       };
