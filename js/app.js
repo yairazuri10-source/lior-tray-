@@ -1160,6 +1160,7 @@
   /* ======================================================================
      6. RENDER AUTOMATIC MISSED ALERT BANNER
      ====================================================================== */
+  var missedBannerOpen = false;
   function renderMissedAlertBanner() {
     var banner = document.getElementById('missedAlertBanner');
     var listBox = document.getElementById('missedQuickList');
@@ -1184,7 +1185,21 @@
     banner.classList.remove('hidden');
     var titleEl = document.getElementById('missedAlertTitle');
     if (titleEl) {
-      titleEl.textContent = 'שימי לב! פוספסו היום ' + info.missedSupps.length + ' כדורים ו-' + info.missedMeals.length + ' ארוחות';
+      var ns = info.missedSupps.length, nm = info.missedMeals.length;
+      var bits = [];
+      if (ns) bits.push(ns === 1 ? 'כדור אחד' : ns + ' כדורים');
+      if (nm) bits.push(nm === 1 ? 'ארוחה אחת' : nm + ' ארוחות');
+      titleEl.textContent = 'פוספסו היום: ' + bits.join(' ו');
+    }
+    var toggleBtn = document.getElementById('missedToggleBtn');
+    var bodyEl = document.getElementById('missedV2Body');
+    var subEl = document.getElementById('missedAlertSub');
+    if (toggleBtn && bodyEl) {
+      bodyEl.hidden = !missedBannerOpen;
+      toggleBtn.setAttribute('aria-expanded', missedBannerOpen ? 'true' : 'false');
+      banner.classList.toggle('is-open', missedBannerOpen);
+      if (subEl) subEl.textContent = missedBannerOpen ? 'לחצי על פריט כדי לסמן שהושלם' : 'לחצי כדי לראות ולהשלים';
+      toggleBtn.onclick = function () { missedBannerOpen = !missedBannerOpen; renderMissedAlertBanner(); };
     }
 
     listBox.innerHTML = '';
@@ -1193,8 +1208,8 @@
     info.missedSupps.forEach(function (supp) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'px-3 py-1.5 rounded-xl tray-card border border-[var(--danger-border)] text-xs font-black text-[var(--danger-text)] hover:bg-[#5B21B6] hover:text-white hover:border-[#5B21B6] transition';
-      btn.textContent = '⚠️ ' + supp.dueTimeStr + ' ' + supp.shortName.split(' (')[0] + ' — השלמתי ✓';
+      btn.className = 'missed-v2-item is-pill';
+      btn.innerHTML = '<span class="mi-time">' + supp.dueTimeStr + '</span><span class="mi-name">' + supp.shortName.split(' (')[0] + '</span><span class="mi-act">לקחתי ✓</span>';
       btn.onclick = function () {
         var prev = supplementsData.filter(function (s) { return !!dObj.checkedSupplements[s.id]; }).length;
         setSupplementChecked(dObj, supp.id, true);
@@ -1211,8 +1226,8 @@
     info.missedMeals.forEach(function (st) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'px-3 py-1.5 rounded-xl tray-card border border-[var(--warn-border)] text-xs font-black text-[var(--warn-text)] hover:bg-[#5B21B6] hover:text-white hover:border-[#5B21B6] transition';
-      btn.textContent = '🍽️ ' + st.time + ' ' + st.shortLabel + ' — אכלתי ✓';
+      btn.className = 'missed-v2-item is-meal';
+      btn.innerHTML = '<span class="mi-time">' + st.time + '</span><span class="mi-name">' + st.shortLabel + '</span><span class="mi-act">אכלתי ✓</span>';
       btn.onclick = function () {
         dObj.checkedMeals[st.slotKey] = true;
         playChime('tap');
@@ -1407,63 +1422,41 @@
       var partialB12 = s.isB12Split && !isDone && (mDone || nDone);
 
       var card = document.createElement('div');
-      card.className = 'tray-card pill-card-shell p-4 sm:p-5 flex flex-col justify-between gap-3 ' +
-        (isDone
-          ? 'bg-[var(--brand-soft)] border-[var(--brand-soft-border)]'
-          : (partialB12 ? 'border-[#A78BFA]' : (isMissed ? 'border-[var(--danger-border)]' : '')));
+      var stateCls = isDone ? ' is-done' : (partialB12 ? ' is-partial' : (isMissed ? ' is-missed' : ''));
+      card.className = 'pill-row' + stateCls;
       var pillAccent = state.darkTheme ? (s.darkAccentHex || '#A78BFA') : s.accentHex;
-      card.style.borderRightWidth = '4px';
-      card.style.borderRightColor = isDone ? (state.darkTheme ? '#A78BFA' : '#5B21B6') : (isMissed ? '#FB7185' : pillAccent);
-      var tagsHtml = s.keyTags.slice(0, 2).map(function (t) {
-        return '<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full tray-elevated text-[var(--text-muted)]">' + t + '</span>';
-      }).join('');
+      card.style.setProperty('--pill-accent', pillAccent);
+      var pillName = s.shortName.split(' (')[0];
+
+      var statusChip = '';
+      if (isDone) statusChip = '<span class="pr-chip pr-chip-done">נלקח</span>';
+      else if (partialB12) statusChip = '<span class="pr-chip pr-chip-partial">½ נלקח</span>';
+      else if (isMissed) statusChip = '<span class="pr-chip pr-chip-missed">פוספס</span>';
+      var stockChip = stock <= 10 ? '<span class="pr-chip pr-chip-stock">נותרו ' + stock + '</span>' : '';
 
       var b12Extra = '';
       if (s.isB12Split) {
         var b12MornTime = (state.customSchedule && state.customSchedule.st_breakfast) || '08:30';
         var b12NoonTime = (state.customSchedule && state.customSchedule.st_lunch) || '14:00';
         b12Extra =
-          '<div class="grid grid-cols-2 gap-2 pt-1">' +
-            '<button type="button" data-b12-half="morning" class="py-1.5 rounded-xl text-[11px] font-black border transition ' +
-              (mDone ? 'bg-[#5B21B6] text-white border-[#5B21B6]' : 'tray-elevated border-[var(--border-subtle)] hover:border-[#7C3AED]') + '">' +
-              (mDone ? '✓ ½ בוקר ' + b12MornTime : '○ ½ בוקר ' + b12MornTime) +
-            '</button>' +
-            '<button type="button" data-b12-half="noon" class="py-1.5 rounded-xl text-[11px] font-black border transition ' +
-              (nDone ? 'bg-[#5B21B6] text-white border-[#5B21B6]' : 'tray-elevated border-[var(--border-subtle)] hover:border-[#7C3AED]') + '">' +
-              (nDone ? '✓ ½ צהריים ' + b12NoonTime : '○ ½ צהריים ' + b12NoonTime) +
-            '</button>' +
+          '<div class="pr-halves">' +
+            '<button type="button" data-b12-half="morning" aria-pressed="' + mDone + '" class="pr-half' + (mDone ? ' on' : '') + '">' + (mDone ? '✓ ' : '') + '½ בוקר ' + b12MornTime + '</button>' +
+            '<button type="button" data-b12-half="noon" aria-pressed="' + nDone + '" class="pr-half' + (nDone ? ' on' : '') + '">' + (nDone ? '✓ ' : '') + '½ צהריים ' + b12NoonTime + '</button>' +
           '</div>';
       }
 
+      var checkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
       card.innerHTML =
-        '<div class="space-y-3">' +
-          '<div class="flex items-start justify-between gap-2.5">' +
-            '<div class="flex items-center gap-3 min-w-0">' +
-              '<div class="bottle-vis-badge ' + vMeta.tone + '">' + vMeta.svg + '</div>' +
-              '<div class="min-w-0">' +
-                '<div class="flex items-center gap-1.5 flex-wrap">' +
-                  '<span class="text-[11px] font-black tabular-nums brand-text">' + s.dueTimeStr + '</span>' +
-                  '<span class="bottle-brand-chip ' + vMeta.tone + '">' + vMeta.brandTag + '</span>' +
-                  '<span class="bottle-goal-chip">' + vMeta.goalTag + '</span>' +
-                  (partialB12 ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full brand-soft-box">½ נלקח</span>' : '') +
-                  (isMissed ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full status-danger-box">פוספס</span>' : '') +
-                  (stock <= 10 ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full status-warn-box">נותרו ' + stock + '</span>' : '') +
-                '</div>' +
-                '<h4 class="text-sm sm:text-[15px] font-black truncate leading-snug mt-0.5">' + s.shortName.split(' (')[0] + '</h4>' +
-                '<p class="pill-dose-line text-[11px] text-[var(--text-muted)] font-medium truncate">' + s.brand + ' • ' + s.dose + '</p>' +
-              '</div>' +
-            '</div>' +
-            '<button type="button" data-pill-toggle="' + s.id + '" aria-label="' + (isDone ? 'בטלי סימון: ' : 'סמני שנלקח: ') + s.shortName.split(' (')[0] + '" aria-pressed="' + (isDone ? 'true' : 'false') + '" class="w-11 h-11 rounded-xl font-black text-base shrink-0 transition flex items-center justify-center border ' +
-              (isDone ? 'bg-[#5B21B6] text-white border-[#5B21B6] shadow-sm' : 'tray-elevated border-[var(--border-strong)] hover:border-[#5B21B6]') + '">' +
-              (isDone ? '✓' : '') +
-            '</button>' +
-          '</div>' +
-          '<p class="text-xs text-[var(--text-muted)] font-medium leading-relaxed">' + s.shortRule + '</p>' +
-        '</div>' +
-        '<div class="space-y-2">' +
-          '<div class="pill-extra-tags flex flex-wrap gap-1.5">' + tagsHtml + '</div>' +
+        '<button type="button" data-pill-toggle="' + s.id + '" aria-label="' + (isDone ? 'בטלי סימון: ' : 'סמני שנלקח: ') + pillName + '" aria-pressed="' + (isDone ? 'true' : 'false') + '" class="pr-check">' + checkSvg + '</button>' +
+        '<div class="pr-main">' +
+          '<div class="pr-top"><span class="pr-time">' + s.dueTimeStr + '</span>' + statusChip + stockChip + '</div>' +
+          '<h4 class="pr-name">' + pillName + '</h4>' +
+          '<p class="pill-dose-line pr-dose">' + s.dose + '</p>' +
+          '<p class="pr-brand" dir="ltr">' + s.brand + '</p>' +
+          '<p class="pr-rule">' + s.shortRule + '</p>' +
           b12Extra +
-        '</div>';
+        '</div>' +
+        '<div class="pr-icon bottle-vis-badge ' + vMeta.tone + '" aria-hidden="true">' + vMeta.svg + '</div>';
 
       container.appendChild(card);
     });
