@@ -3031,6 +3031,60 @@
   // The protocol as it is right now (custom supplements and personal times included).
   /* ---------- Monthly adherence calendar (protocol tab) ---------- */
   var adhCalMonthOffset = 0;
+  /* ---------- Weekly summary (last 7 days vs. the 7 before) ---------- */
+  function computeWeeklySummary() {
+    var il = getIsraelTimeInfo();
+    var base = new Date(il.dateKey ? il.dateKey + 'T12:00:00' : Date.now());
+    function keyFor(offset) {
+      var d = new Date(base.getTime() - offset * 864e5);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function checkedFor(key) {
+      for (var i = 0; i < 7; i++) {
+        var d = state.days[i];
+        if (d && d.dateKey === key) return Object.keys(d.checkedSupplements || {}).filter(function (k) { return d.checkedSupplements[k]; });
+      }
+      var h = state.history && state.history[key];
+      return h && h.checked ? h.checked : null;
+    }
+    var total = supplementsData.length || 6;
+    function range(from) {
+      var pills = 0, days = 0, best = null, missCount = {};
+      for (var o = from; o < from + 7; o++) {
+        var key = keyFor(o), sum = getDaySummaryForDate(key);
+        if (!sum) continue;
+        days++; pills += sum.pills;
+        if (!best || sum.pills > best.pills) best = { key: key, pills: sum.pills };
+        var done = checkedFor(key);
+        if (done) supplementsData.forEach(function (sp) { if (done.indexOf(sp.id) === -1) missCount[sp.id] = (missCount[sp.id] || 0) + 1; });
+      }
+      return { pills: pills, days: days, best: best, missCount: missCount, pct: days ? Math.round(pills / (days * total) * 100) : null };
+    }
+    var cur = range(0), prev = range(7);
+    var worst = null;
+    Object.keys(cur.missCount).forEach(function (id) { if (!worst || cur.missCount[id] > cur.missCount[worst]) worst = id; });
+    var worstSupp = worst ? supplementsData.filter(function (sp) { return sp.id === worst; })[0] : null;
+    return { cur: cur, prev: prev, worst: worstSupp, worstCount: worst ? cur.missCount[worst] : 0 };
+  }
+  function renderWeeklySummary() {
+    var el = document.getElementById('weeklySummaryCard');
+    if (!el) return;
+    var w = computeWeeklySummary();
+    if (!w.cur.days) { el.innerHTML = '<h3 class="text-base font-black">סיכום 7 הימים האחרונים</h3><p class="text-sm text-[var(--text-muted)]">עוד אין מספיק נתונים. אחרי כמה ימים של סימונים יופיע כאן סיכום.</p>'; return; }
+    var delta = (w.prev.pct === null) ? '' : (w.cur.pct - w.prev.pct);
+    var deltaTxt = delta === '' ? 'אין עדיין שבוע להשוואה' : (delta > 0 ? 'עלייה של ' + delta + ' נקודות לעומת השבוע שעבר' : delta < 0 ? 'ירידה של ' + Math.abs(delta) + ' נקודות לעומת השבוע שעבר' : 'בדיוק כמו בשבוע שעבר');
+    var DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+    var bestTxt = w.cur.best ? 'יום ' + DAYS[new Date(w.cur.best.key + 'T12:00:00').getDay()] + ' (' + w.cur.best.pills + ' כדורים)' : '';
+    var missTxt = w.worst && w.worstCount > 0 ? w.worst.shortName + ' (פוספס ב־' + w.worstCount + ' ימים)' : 'לא פוספס אף תוסף באופן קבוע';
+    el.innerHTML =
+      '<div class="flex items-center justify-between gap-3"><h3 class="text-base sm:text-lg font-black">סיכום 7 הימים האחרונים</h3>' +
+      '<span class="text-2xl font-black brand-text tabular-nums" aria-label="' + w.cur.pct + ' אחוז עמידה">' + w.cur.pct + '%</span></div>' +
+      '<p class="text-sm text-[var(--text-muted)] font-medium">' + deltaTxt + '</p>' +
+      '<ul class="text-sm space-y-1.5 font-medium">' +
+      (bestTxt ? '<li><span class="text-[var(--text-muted)]">היום הכי טוב: </span><b>' + bestTxt + '</b></li>' : '') +
+      '<li><span class="text-[var(--text-muted)]">הכי נשכח: </span><b>' + missTxt + '</b></li></ul>';
+  }
+
   function getDaySummaryForDate(dateKey) {
     var total = supplementsData.length || 6;
     for (var i = 0; i < 7; i++) {
@@ -3046,6 +3100,7 @@
     return null;
   }
   function renderAdherenceCalendar() {
+    try { renderWeeklySummary(); } catch (e) { console.warn('weekly summary', e); }
     var grid = document.getElementById('adhCalGrid');
     if (!grid) return;
     var il = getIsraelTimeInfo();

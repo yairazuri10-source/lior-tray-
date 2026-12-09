@@ -259,6 +259,29 @@ async function main() {
     await ctx.close();
   }
 
+  // 14. Weekly summary reflects history
+  {
+    const ids = ['supp_iron', 'supp_b12'];
+    const { ctx, page, errors } = await openPage(browser, base, {
+      seed: () => {
+        const history = {};
+        for (let i = 1; i <= 6; i++) {
+          const d = new Date(Date.now() - i * 864e5);
+          const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+          history[k] = { pills: 2, meals: 0, water: 0, mood: null, symptoms: [], checked: ['supp_iron', 'supp_b12'] };
+        }
+        return { history };
+      },
+    });
+    await page.goto(base + '/#protocol');
+    await page.waitForTimeout(800);
+    await page.click('[data-seg-target="protoChartPanel"]');
+    await page.waitForTimeout(300);
+    const txt = await page.evaluate(() => document.getElementById('weeklySummaryCard').innerText);
+    check('weekly summary shows percent and most-forgotten supplement', /%/.test(txt) && txt.indexOf('הכי נשכח') !== -1 && txt.indexOf('undefined') === -1 && !errors.length, { txt, errors });
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures ? '\n' + failures + ' check(s) FAILED' : '\nAll checks passed');
