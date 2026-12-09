@@ -7759,6 +7759,42 @@ var BIOMARKERS = [
       }
     }
 
+    /* Field-level merge used when another device saved first: nothing checked on either device is lost. */
+    function mergeMainStates(localRaw, remoteRaw) {
+      var L, R;
+      try { L = JSON.parse(localRaw); R = JSON.parse(remoteRaw); } catch (e) { return remoteRaw; }
+      if (!L || !R || typeof L !== 'object' || typeof R !== 'object') return remoteRaw;
+      var out = R;
+      function unionTrue(a, b) { var o = Object.assign({}, a || {}); Object.keys(b || {}).forEach(function (k) { if (b[k]) o[k] = b[k]; }); return o; }
+      if (Array.isArray(L.days) || (L.days && typeof L.days === 'object')) {
+        out.days = out.days || {};
+        Object.keys(L.days).forEach(function (i) {
+          var l = L.days[i], r = out.days[i];
+          if (!l) return;
+          if (!r || r.dateKey !== l.dateKey) { if (!r || (l.dateKey && l.dateKey > (r.dateKey || ''))) out.days[i] = l; return; }
+          r.checkedSupplements = unionTrue(r.checkedSupplements, l.checkedSupplements);
+          r.checkedMeals = unionTrue(r.checkedMeals, l.checkedMeals);
+          r.waterCount = Math.max(r.waterCount || 0, l.waterCount || 0);
+          if (!r.mood && l.mood) r.mood = l.mood;
+        });
+      }
+      out.history = Object.assign({}, L.history || {}, out.history || {});
+      if (Array.isArray(L.shoppingList)) {
+        var have = {};
+        (out.shoppingList || []).forEach(function (it) { have[it.id] = true; });
+        out.shoppingList = (out.shoppingList || []).concat(L.shoppingList.filter(function (it) { return it && !have[it.id]; }));
+      }
+      if (L.labHistory) {
+        out.labHistory = out.labHistory || {};
+        Object.keys(L.labHistory).forEach(function (k) {
+          var seen = {};
+          var all = (out.labHistory[k] || []).concat(L.labHistory[k] || []).filter(function (p) { if (!p || seen[p.d]) return false; seen[p.d] = true; return true; });
+          out.labHistory[k] = all.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+        });
+      }
+      return JSON.stringify(out);
+    }
+
     async function pushToCloud(showSuccessToast) {
       if (!isHttps || isApplyingRemote) return false;
       try {
@@ -7772,11 +7808,20 @@ var BIOMARKERS = [
         }, 9000);
         var data = await res.json().catch(function () { return {}; });
         if (res.status === 409 && data.conflict) {
-          // Another device saved newer data first — adopt it instead of overwriting.
+          // Another device saved newer data first — merge both sets of changes, then save the result once.
+          var mergedPayload = data.payload || {};
+          if (hasUnsavedLocalEdit && mergedPayload.mainStateRaw && window.__ltStorage) {
+            mergedPayload = Object.assign({}, mergedPayload, { mainStateRaw: mergeMainStates(window.__ltStorage.get('lior_tray_v9_clean_full'), mergedPayload.mainStateRaw) });
+          }
+          var needsResave = hasUnsavedLocalEdit && !pushToCloud.__retrying;
           hasUnsavedLocalEdit = false;
-          applyRemotePayload(data.payload, data.updatedAt);
+          applyRemotePayload(mergedPayload, data.updatedAt);
           setSyncText('🟢 עודכן מהמכשיר השני');
           if (showSuccessToast) notifyUser('נטענו נתונים חדשים יותר ממכשיר אחר');
+          if (needsResave) {
+            pushToCloud.__retrying = true;
+            try { await pushToCloud(false); } finally { pushToCloud.__retrying = false; }
+          }
           return true;
         }
         if (res.ok && data.ok) {
