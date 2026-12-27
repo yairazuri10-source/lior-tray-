@@ -3998,3 +3998,18 @@ button:has(> .btn-ico) { display: inline-flex; align-items: center; justify-cont
 button:has(> .btn-ico:only-child) { gap: 0; }
 button:has(> .btn-ico:only-child) .btn-ico { width: 1.1rem; height: 1.1rem; }
 #quickJumpShoppingBtn { white-space: nowrap; }
+
+/* ===== Phone polish: chips stay chips, controls stay on screen ===== */
+.fav-btn { width: 44px; height: 44px; flex-shrink: 0; color: var(--text-muted); }
+.fav-btn.is-fav { color: #E11D48; }
+body.dark-theme .fav-btn.is-fav { color: #FB7185; }
+.fav-btn.is-fav .btn-ico { fill: currentColor; }
+#aiChatInput { min-width: 0; }
+@media (max-width: 1099px) {
+  span.tray-card { padding: 4px 10px !important; box-shadow: none !important; }
+  input.tray-card { padding: 0.5rem 0.6rem !important; }
+}
+@media (max-width: 640px) {
+  .proto-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .proto-actions > button { padding-inline: 0.5rem; }
+}

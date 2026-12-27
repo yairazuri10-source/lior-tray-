@@ -8,7 +8,7 @@
   var STORAGE_KEY = 'lior_tray_v9_clean_full';
 
   /* Shared action-button icons: same stroke family as the nav icons (24px grid, 1.85 stroke). */
-  var LT_ICON_PATHS = {"clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>", "calendar": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>", "pot": "<path d=\"M4 11h16a8 8 0 0 1-16 0z\"/><path d=\"M8 7c0-1.5 1-2.5 1-4M12 7c0-1.5 1-2.5 1-4M16 7c0-1.5 1-2.5 1-4\"/>", "apple": "<path d=\"M12 8c-3-2-8-1-8 4 0 5 4 9.5 8 8.5 4 1 8-3.5 8-8.5 0-5-5-6-8-4z\"/><path d=\"M12 8c0-2 1-3.5 3-4.5\"/>", "copy": "<rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h8\"/>", "print": "<path d=\"M6 9V3h12v6\"/><rect x=\"3\" y=\"9\" width=\"18\" height=\"8\" rx=\"2\"/><path d=\"M7 14h10v7H7z\"/>", "steth": "<path d=\"M4.5 3v6a4.5 4.5 0 0 0 9 0V3\"/><path d=\"M9 13.5V16a5 5 0 0 0 10 0v-2\"/><circle cx=\"19\" cy=\"11.5\" r=\"2\"/>", "dice": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1\"/><circle cx=\"15.5\" cy=\"15.5\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>", "cart": "<circle cx=\"9\" cy=\"20\" r=\"1.5\"/><circle cx=\"18\" cy=\"20\" r=\"1.5\"/><path d=\"M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 7H6\"/>", "trash": "<path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/>", "sparkle": "<path d=\"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z\"/><path d=\"M19 17v4M17 19h4\"/>", "bell": "<path d=\"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z\"/><path d=\"M10 21h4\"/>", "download": "<path d=\"M12 4v11M7 10l5 5 5-5M5 20h14\"/>", "chart": "<path d=\"M3 20h18M6 20v-6M11 20V8M16 20v-9M21 20V4\"/>", "close": "<path d=\"M6 6l12 12M18 6L6 18\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7\"/>"};
+  var LT_ICON_PATHS = {"clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>", "calendar": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>", "pot": "<path d=\"M4 11h16a8 8 0 0 1-16 0z\"/><path d=\"M8 7c0-1.5 1-2.5 1-4M12 7c0-1.5 1-2.5 1-4M16 7c0-1.5 1-2.5 1-4\"/>", "apple": "<path d=\"M12 8c-3-2-8-1-8 4 0 5 4 9.5 8 8.5 4 1 8-3.5 8-8.5 0-5-5-6-8-4z\"/><path d=\"M12 8c0-2 1-3.5 3-4.5\"/>", "copy": "<rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h8\"/>", "print": "<path d=\"M6 9V3h12v6\"/><rect x=\"3\" y=\"9\" width=\"18\" height=\"8\" rx=\"2\"/><path d=\"M7 14h10v7H7z\"/>", "steth": "<path d=\"M4.5 3v6a4.5 4.5 0 0 0 9 0V3\"/><path d=\"M9 13.5V16a5 5 0 0 0 10 0v-2\"/><circle cx=\"19\" cy=\"11.5\" r=\"2\"/>", "dice": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1\"/><circle cx=\"15.5\" cy=\"15.5\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>", "cart": "<circle cx=\"9\" cy=\"20\" r=\"1.5\"/><circle cx=\"18\" cy=\"20\" r=\"1.5\"/><path d=\"M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 7H6\"/>", "trash": "<path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/>", "sparkle": "<path d=\"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z\"/><path d=\"M19 17v4M17 19h4\"/>", "bell": "<path d=\"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z\"/><path d=\"M10 21h4\"/>", "download": "<path d=\"M12 4v11M7 10l5 5 5-5M5 20h14\"/>", "chart": "<path d=\"M3 20h18M6 20v-6M11 20V8M16 20v-9M21 20V4\"/>", "close": "<path d=\"M6 6l12 12M18 6L6 18\"/>", "send": "<path d=\"M21 3L10 14\"/><path d=\"M21 3l-7 18-4-7-7-4z\"/>", "heart": "<path d=\"M12 20S3.5 15 3.5 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 8.5 2.8C20.5 15 12 20 12 20z\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7\"/>"};
   function ltIcon(name) {
     var d = LT_ICON_PATHS[name];
     if (!d) return '';
@@ -1561,7 +1561,7 @@
           '</div>' +
           '<p class="text-xs text-[var(--text-muted)] font-medium leading-relaxed">' + st.quickFood + '</p>' +
           '<div class="flex items-center justify-end">' +
-            '<button type="button" data-station-recipe="' + st.recipeCat + '" class="text-[11px] font-extrabold brand-text hover:underline">רעיונות למנה מתאימה 🍲 ←</button>' +
+            '<button type="button" data-station-recipe="' + st.recipeCat + '" class="text-[11px] font-extrabold brand-text hover:underline">' + ltIcon('pot') + '<span>רעיונות למנה מתאימה</span></button>' +
           '</div>' +
         '</div>';
 
@@ -1835,8 +1835,8 @@
             '</div>' +
             '<div class="flex items-center gap-2">' +
               '<span class="text-[10px] font-extrabold text-[var(--text-muted)]">⏱️ ' + r.time + '</span>' +
-              '<button type="button" data-fav-rec="' + r.id + '" class="text-base leading-none hover:scale-110 transition min-w-[40px] min-h-[40px] flex items-center justify-center" title="מועדפים" aria-label="הוספה למועדפים">' +
-                (isFav ? '❤️' : '🤍') +
+              '<button type="button" data-fav-rec="' + r.id + '" class="fav-btn' + (isFav ? ' is-fav' : '') + '" title="מועדפים" aria-pressed="' + (isFav ? 'true' : 'false') + '" aria-label="מועדפים">' +
+                ltIcon('heart') +
               '</button>' +
             '</div>' +
           '</div>' +
@@ -1861,7 +1861,7 @@
         '</div>' +
         '<div class="px-4 pb-4 flex gap-1.5">' +
           '<button type="button" data-open-cook="' + r.id + '" class="tray-elevated tray-elevated-interactive px-3 py-2 rounded-xl text-[11px] font-extrabold brand-text shrink-0" title="מסך בישול ממוקד">' +
-            'מצב בישול 👨‍🍳' +
+            ltIcon('pot') + '<span>מצב בישול</span>' +
           '</button>' +
           '<button type="button" data-add-rec-shop="' + r.id + '" class="flex-1 accent-btn py-2 rounded-xl text-xs">' + ltIcon('cart') + '<span>הוסיפי לסל</span></button>' +
           '<button type="button" data-share-rec="' + r.id + '" class="tray-elevated tray-elevated-interactive px-2.5 py-2 rounded-xl text-xs font-bold" title="העתקה לוואטסאפ" aria-label="העתקת המתכון לוואטסאפ">' + ltIcon('copy') + '</button>' +
@@ -2303,7 +2303,7 @@
         valPanel.innerHTML = issuesHtml +
           '<div class="flex justify-end pt-1">' +
             '<button id="schedAutoFixConflictsBtn" type="button" class="tray-elevated tray-elevated-interactive px-4 py-2 rounded-xl text-xs font-black brand-text border border-[var(--border-accent)]">' +
-              'תקן את ההתנגשויות אוטומטית לפי הקימה (' + draft.wakeTime + ') ✨' +
+              ltIcon('sparkle') + '<span>תקני התנגשויות לפי הקימה (' + draft.wakeTime + ')</span>' +
             '</button>' +
           '</div>';
 
@@ -2328,12 +2328,12 @@
     }
     if (dirtyHint) {
       dirtyHint.textContent = isDirty
-        ? 'יש שינויים בשעות שטרם נשמרו — לחצי על "שמור שעות חדשות" כדי להחיל על כל האפליקציה.'
+        ? 'יש שינויים בשעות שטרם נשמרו — לחצי על "שמרי שעות קבועות" כדי להחיל על כל האפליקציה.'
         : 'השעות הנוכחיות שמורות ופעילות בכל הלשוניות ובקובץ היומן (.ics).';
       dirtyHint.className = 'text-xs font-bold ' + (isDirty ? 'brand-text' : 'text-[var(--text-muted)]');
     }
     if (saveBtn) {
-      saveBtn.textContent = isDirty ? 'שמור שעות חדשות קבוע ✓' : 'השעות שמורות באפליקציה ✓';
+      saveBtn.innerHTML = ltIcon('check') + '<span>' + (isDirty ? 'שמרי שעות קבועות' : 'השעות שמורות') + '</span>';
     }
   }
 
@@ -2413,7 +2413,7 @@
       var cx = 100, cy = 100;
       var svgParts = [];
       // One ring per metric, spread evenly between the outer and inner radius.
-      var ringStep = metrics.length > 1 ? Math.min(16, 60 / (metrics.length - 1)) : 0;
+      var ringStep = metrics.length > 1 ? Math.min(16, 40 / (metrics.length - 1)) : 0;
 
       metrics.forEach(function (m, idx) {
         var r = 86 - idx * ringStep;
@@ -2927,8 +2927,8 @@
             '<div class="tray-card p-3 rounded-2xl rounded-tr-sm text-xs font-medium leading-relaxed">' + t.text + '</div>' +
           '</div>' +
           '<div class="flex items-center gap-2">' +
-            '<a href="https://wa.me/?text=' + encodeURIComponent(t.text) + '" target="_blank" rel="noopener noreferrer" class="flex-1 accent-btn py-2 rounded-xl text-xs text-center">שלח בוואטסאפ 💬</a>' +
-            '<button type="button" data-copy-wa-tpl="1" class="tray-card px-3.5 py-2 rounded-xl text-xs font-extrabold brand-text hover:border-[#7C3AED] transition">העתק 📋</button>' +
+            '<a href="https://wa.me/?text=' + encodeURIComponent(t.text) + '" target="_blank" rel="noopener noreferrer" class="flex-1 accent-btn py-2 rounded-xl text-xs text-center">' + ltIcon('send') + ' שליחה בוואטסאפ</a>' +
+            '<button type="button" data-copy-wa-tpl="1" class="tray-card px-3.5 py-2 rounded-xl text-xs font-extrabold brand-text hover:border-[#7C3AED] transition">' + ltIcon('copy') + '<span>העתקה</span></button>' +
           '</div>';
         var copyB = card.querySelector('[data-copy-wa-tpl]');
         if (copyB) copyB.onclick = function () { copyTextToClipboard(t.text, 'התזכורת הועתקה לוואטסאפ 💬'); };
@@ -3152,7 +3152,7 @@
       '<div class="flex items-center justify-between gap-3"><h3 class="text-base sm:text-lg font-black">סיכום 7 הימים האחרונים</h3>' +
       '<span class="text-2xl font-black brand-text tabular-nums" aria-label="' + w.cur.pct + ' אחוז עמידה">' + w.cur.pct + '%</span></div>' +
       '<p class="text-sm text-[var(--text-muted)] font-medium">' + deltaTxt + '</p>' +
-      '<ul class="text-sm space-y-1.5 font-medium">' +
+      '<ul class="text-sm space-y-1.5 font-medium" style="list-style:none;padding:0;margin:0">' +
       (bestTxt ? '<li><span class="text-[var(--text-muted)]">היום הכי טוב: </span><b>' + bestTxt + '</b></li>' : '') +
       '<li><span class="text-[var(--text-muted)]">הכי נשכח: </span><b>' + missTxt + '</b></li></ul>';
   }
@@ -4651,7 +4651,7 @@
       toggleDetailBtn.addEventListener('click', function () {
         var isCleanNow = tabTodayEl.classList.toggle('home-clean-mode');
         if (toggleDetailLabel) {
-          toggleDetailLabel.textContent = isCleanNow ? 'הצג פירוט מלא' : 'תצוגה נקייה';
+          toggleDetailLabel.textContent = isCleanNow ? 'הציגי פירוט מלא' : 'תצוגה נקייה';
         }
       });
     }
@@ -4999,7 +4999,7 @@
           '<input type="text" class="input-base w-full text-xs py-1.5 px-2.5 sm-d-rule" placeholder="הנחיה קצרה" />' +
           '<div class="flex items-center justify-between pt-0.5">' +
             '<button type="button" class="vit-del-btn sm-d-del">הסר תוסף</button>' +
-            '<button type="button" class="vit-save-btn sm-d-apply">עדכן פרטים ✓</button>' +
+            '<button type="button" class="vit-save-btn sm-d-apply">' + ltIcon('check') + '<span>עדכון פרטים</span></button>' +
           '</div>' +
         '</div>';
 
