@@ -3991,3 +3991,10 @@ body.dark-theme .pr-time { color: var(--brand-light); }
   html body header.glass-header .header-toolbar { gap: 4px !important; }
   html body header.glass-header .hdr-pill { padding: 0 7px !important; }
 }
+
+/* ===== Action-button icons (SVG, same family as the nav) ===== */
+.btn-ico { width: 1.15em; height: 1.15em; flex-shrink: 0; display: inline-block; vertical-align: -0.2em; }
+button:has(> .btn-ico) { display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; }
+button:has(> .btn-ico:only-child) { gap: 0; }
+button:has(> .btn-ico:only-child) .btn-ico { width: 1.1rem; height: 1.1rem; }
+#quickJumpShoppingBtn { white-space: nowrap; }

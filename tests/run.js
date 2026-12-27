@@ -262,6 +262,27 @@ async function main() {
     check('controls have accessible names', missing.length === 0, missing.slice(0, 12));
   }
 
+  // 12b. Primary action buttons use SVG icons, not emoji
+  {
+    const { ctx, page } = await openPage(browser, base, {});
+    await page.goto(base + '/');
+    await page.waitForTimeout(700);
+    const ids = ['heroQuickRecipeBtn', 'heroQuickScheduleBtn', 'heroQuickIcsBtn', 'sugarGapSnackBtn', 'homeScheduleFixBtn', 'missedAskAiBtn',
+      'copyProtocolWaBtn', 'printProtocolBtn', 'doctorReportBtn', 'protoEditScheduleBtn', 'randomRecipeBtn', 'supermarketModeToggleBtn',
+      'copyShoppingWaBtn', 'clearCheckedShopBtn', 'addAllLowStockBtn', 'cookAddShopBtn', 'schedAutoBuildBtn', 'sendYairPushBtn',
+      'exportBackupBtn', 'remindersEditSchedBtn', 'sendDailySummaryWaBtn', 'downloadIcsBtn', 'aiChatSendBtn', 'quickJumpShoppingBtn',
+      'closeSideNavBtn', 'moodTipCloseBtn', 'clearRecipeSearchBtn', 'clearMatrixSearchBtn', 'closeCookingModalBtn'];
+    const bad = await page.evaluate((ids) => ids.map((id) => {
+      const el = document.getElementById(id);
+      if (!el) return id + ': missing';
+      if (/\p{Extended_Pictographic}|✕/u.test(el.textContent)) return id + ': emoji "' + el.textContent.trim() + '"';
+      if (!el.querySelector('svg.btn-ico')) return id + ': no icon';
+      return null;
+    }).filter(Boolean), ids);
+    check('action buttons use SVG icons, no emoji', bad.length === 0, bad.slice(0, 10));
+    await ctx.close();
+  }
+
   // 13. Overlays keep focus inside and give it back on close
   {
     const { ctx, page, errors } = await openPage(browser, base, {});
