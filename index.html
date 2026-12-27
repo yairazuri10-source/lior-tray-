@@ -282,7 +282,7 @@
                   <span class="text-sm font-black">🔔 עדכונים רלוונטיים</span>
                   <span id="notifHeaderPill" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full brand-soft-box">חי</span>
                 </div>
-                <button id="notifMarkReadBtn" type="button" class="text-[11px] font-bold brand-text hover:underline cursor-pointer">סמן כנקרא ✓</button>
+                <button id="notifMarkReadBtn" type="button" class="text-[11px] font-bold brand-text hover:underline cursor-pointer"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>סמני כנקרא</span></button>
               </div>
               <div id="notifListBody" class="space-y-2 max-h-[320px] overflow-y-auto pr-0.5"></div>
             </div>
@@ -597,10 +597,10 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button id="toggleHomeDetailBtn" type="button" class="hdr-pill hdr-pill-progress text-xs font-bold cursor-pointer" title="החלף בין תצוגה נקייה לפירוט מלא">
-              <span id="toggleHomeDetailLabel">הצג פירוט מלא</span>
+              <span id="toggleHomeDetailLabel">הציגי פירוט מלא</span>
             </button>
             <button id="openVitaminEditorBtn" type="button" class="hdr-pill hdr-pill-streak text-xs font-bold cursor-pointer" title="עריכת שמות, מינונים ושעות ויטמינים">
-              <span>ערוך ויטמינים</span>
+              <span>עריכת ויטמינים</span>
             </button>
             <span id="pillTraySummaryBadge" class="text-xs font-black px-3.5 py-1.5 rounded-full tray-card brand-text tabular-nums">0/6 הושלמו</span>
           </div>
@@ -650,13 +650,11 @@
             <h2 class="text-xl sm:text-2xl font-black tracking-tight">הפרוטוקול המדויק של ליאור</h2>
             <p class="text-xs sm:text-sm text-[var(--text-muted)] font-medium">6 התוספים, המינונים, המותגים וכללי הברזל להפרדה מושלמת</p>
           </div>
-          <div class="flex flex-wrap gap-2 no-print">
+          <div class="proto-actions flex flex-wrap gap-2 no-print">
             <button id="copyProtocolWaBtn" type="button" class="accent-btn px-4 py-2.5 rounded-xl text-xs"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg><span>העתיקי לוואטסאפ</span></button>
             <button id="printProtocolBtn" type="button" class="tray-elevated tray-elevated-interactive px-4 py-2.5 rounded-xl text-xs font-extrabold brand-text"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>הדפיסי / PDF</span></button>
             <button id="doctorReportBtn" type="button" class="tray-elevated tray-elevated-interactive px-4 py-2.5 rounded-xl text-xs font-extrabold brand-text"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 3v6a4.5 4.5 0 0 0 9 0V3"/><path d="M9 13.5V16a5 5 0 0 0 10 0v-2"/><circle cx="19" cy="11.5" r="2"/></svg><span>דוח לרופא (30 יום)</span></button>
-            <button id="doctorReportShareBtn" type="button" class="tray-elevated tray-elevated-interactive px-4 py-2.5 rounded-xl text-xs font-extrabold brand-text">
-              שליחת הדוח בוואטסאפ
-            </button>
+            <button id="doctorReportShareBtn" type="button" class="tray-elevated tray-elevated-interactive px-4 py-2.5 rounded-xl text-xs font-extrabold brand-text"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/></svg><span>שלחי דוח בוואטסאפ</span></button>
           </div>
         </div>
 
@@ -814,7 +812,7 @@
               <button type="button" data-rec-filter="lunch" class="rec-filter-btn tray-elevated px-3 py-1.5 rounded-xl text-xs font-bold">🥑 צהריים D3+K2</button>
               <button type="button" data-rec-filter="dinner" class="rec-filter-btn tray-elevated px-3 py-1.5 rounded-xl text-xs font-bold">🛡️ ערב (אבץ)</button>
               <button type="button" data-rec-filter="snack" class="rec-filter-btn tray-elevated px-3 py-1.5 rounded-xl text-xs font-bold">🍎 ביניים</button>
-              <button id="recipeResetFiltersBtn" type="button" class="hidden px-3 py-1.5 rounded-xl text-xs font-black text-[var(--danger-text)] border border-[var(--danger-border)] bg-[var(--danger-bg)]">✕ הצגת כל המתכונים</button>
+              <button id="recipeResetFiltersBtn" type="button" class="hidden px-3 py-1.5 rounded-xl text-xs font-black text-[var(--danger-text)] border border-[var(--danger-border)] bg-[var(--danger-bg)]"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>הצגת כל המתכונים</span></button>
               <button type="button" data-rec-filter="favorites" class="rec-filter-btn tray-elevated px-3 py-1.5 rounded-xl text-xs font-bold">❤️ מועדפים</button>
             </div>
           </div>
@@ -941,7 +939,7 @@
             <span id="updateLabLabel" class="text-xs font-black brand-text">עדכון בדיקה (פריטין):</span>
             <div class="flex items-center gap-2">
               <input id="updateLabValInput" type="number" inputmode="decimal" aria-label="ערך בדיקה חדש" step="0.5" min="0" class="w-24 tray-card px-2.5 py-1.5 text-xs font-black text-center focus:outline-none focus:border-[#7C3AED]" />
-              <button id="saveLabValBtn" type="button" class="accent-btn px-3.5 py-1.5 rounded-xl text-xs">עדכני גרף ✓</button>
+              <button id="saveLabValBtn" type="button" class="accent-btn px-3.5 py-1.5 rounded-xl text-xs"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>עדכני גרף</span></button>
             </div>
           </div>
           <div id="labHistoryBox" class="tray-elevated p-3.5 rounded-2xl space-y-2"></div>
@@ -1014,7 +1012,7 @@
             <p class="text-xs text-[var(--text-muted)]">העלי קובץ PDF או צילום מסך — המערכת מחלצת את כל המדדים במדויק ומעדכנת אוטומטית את הגרפים.</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <button id="ltTogglePasteLabBtn" type="button" class="hdr-pill hdr-pill-progress text-xs font-bold cursor-pointer">הדבק טקסט</button>
+            <button id="ltTogglePasteLabBtn" type="button" class="hdr-pill hdr-pill-progress text-xs font-bold cursor-pointer">הדבקת טקסט</button>
             <button id="ltClearScannedLabsBtn" type="button" class="hidden vit-del-btn">ניקוי סריקה</button>
           </div>
         </div>
@@ -1035,7 +1033,7 @@
         <div id="ltPasteLabBox" class="hidden space-y-2">
           <textarea id="ltPasteLabTextarea" rows="4" placeholder="הדביקי כאן טקסט שהועתק מאפליקציית קופת החולים (למשל: VITAMIN B12 256 pmol/L...)" class="input-base w-full text-xs p-3"></textarea>
           <div class="flex justify-end">
-            <button id="ltRunPasteScanBtn" type="button" class="btn-primary text-xs px-4 py-2 rounded-xl font-black cursor-pointer">סרוק וחלץ מדדים ✓</button>
+            <button id="ltRunPasteScanBtn" type="button" class="btn-primary text-xs px-4 py-2 rounded-xl font-black cursor-pointer"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>סרקי וחלצי מדדים</span></button>
           </div>
         </div>
 
@@ -1189,9 +1187,7 @@
           <p id="schedDirtyHint" class="text-xs font-semibold text-[var(--text-muted)]">
             השעות הנוכחיות שמורות ופעילות בכל הלשוניות ובקובץ היומן (.ics).
           </p>
-          <button id="schedSaveApplyBtn" type="button" class="accent-btn px-5 py-2.5 rounded-xl text-xs sm:text-sm whitespace-nowrap">
-            שמור שעות קבוע באפליקציה ✓
-          </button>
+          <button id="schedSaveApplyBtn" type="button" class="accent-btn px-5 py-2.5 rounded-xl text-xs sm:text-sm whitespace-nowrap"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>שמרי שעות קבועות</span></button>
         </div>
       </div>
 
@@ -1207,7 +1203,7 @@
               <span class="brand-eyebrow">שליחה פרטית (חסוי)</span>
               <h3 class="text-base font-black tracking-tight">שליחת התראת פוש מותאמת אישית</h3>
             </div>
-            <button id="hideSecretPushCardBtn" type="button" class="text-xs font-bold text-[var(--text-muted)] hover:underline cursor-pointer">הסתר ✕</button>
+            <button id="hideSecretPushCardBtn" type="button" class="text-xs font-bold text-[var(--text-muted)] hover:underline cursor-pointer"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>הסתרה</span></button>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input id="yairPushTitleInput" type="text" maxlength="60" value="LIOR TRAY ✨" placeholder="כותרת ההתראה" class="input-base text-xs py-2.5 px-3" />
@@ -1494,14 +1490,14 @@
             <button id="toggleGeminiKeyEditBtn" type="button" class="hidden text-[11px] font-bold brand-text underline cursor-pointer">שנה מפתח</button>
           </div>
           <div id="geminiKeyInputRow" class="flex flex-wrap items-center gap-2">
-            <input id="geminiApiKeyInput" type="password" aria-label="מפתח Gemini API" autocomplete="off" placeholder="הדבק כאן מפתח Gemini API ולחץ שמור" class="input-base flex-1 min-w-[180px] text-xs py-2 px-3" />
+            <input id="geminiApiKeyInput" type="password" aria-label="מפתח Gemini API" autocomplete="off" placeholder="מפתח Gemini API" class="input-base flex-1 min-w-[180px] text-xs py-2 px-3" />
             <button id="saveGeminiKeyBtn" type="button" class="btn-primary text-xs px-3.5 py-2 rounded-xl shrink-0">שמירת מפתח</button>
           </div>
         </div>
 
         <!-- Realistic Doctor Consultation Quick Prompts -->
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" data-ai-prompt="נתח לי בצורה ברורה וקצרה את כל בדיקות הדם שסרקתי מה-PDF — מה תקין, מה חריג או גבולי, ומה ההמלצה הפרקטית לליאור?" class="ai-quick-chip tray-elevated tray-elevated-interactive px-3 py-1.5 rounded-full text-[11px] font-extrabold brand-text">🧪 נתח את בדיקות הדם שסרקתי</button>
+          <button type="button" data-ai-prompt="נתח לי בצורה ברורה וקצרה את כל בדיקות הדם שסרקתי מה-PDF — מה תקין, מה חריג או גבולי, ומה ההמלצה הפרקטית לליאור?" class="ai-quick-chip tray-elevated tray-elevated-interactive px-3 py-1.5 rounded-full text-[11px] font-extrabold brand-text"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 17v4M17 19h4"/></svg><span>ניתוח בדיקות הדם שסרקתי</span></button>
           <button type="button" class="ai-quick-q tray-elevated tray-elevated-interactive px-3 py-1.5 rounded-full text-xs font-bold brand-text">שכחה לקחת D3 בצהריים — אפשר בערב?</button>
           <button type="button" class="ai-quick-q tray-elevated tray-elevated-interactive px-3 py-1.5 rounded-full text-xs font-bold">עברה שעה מהברזל, אפשר קפה עם חלב סויה?</button>
           <button type="button" class="ai-quick-q tray-elevated tray-elevated-interactive px-3 py-1.5 rounded-full text-xs font-bold brand-text">יש לה קצת חולשה וכאב ראש, מה לעשות?</button>
@@ -1516,7 +1512,7 @@
         <!-- Doctor Consultation Input Bar -->
         <div class="space-y-1.5">
           <div class="flex items-center gap-2 p-1.5 rounded-2xl tray-elevated border border-[var(--border-strong)] focus-within:border-[#5B21B6] transition">
-            <input type="text" id="aiChatInput" aria-label="הודעה לרופא" placeholder='דבר איתי כמו עם הרופא שלך... ("למה היא עייפה?", "מותר נורופן?", "אכלנו יוגורט, מתי אבץ?")' class="flex-1 bg-transparent px-3 py-2.5 text-xs sm:text-sm focus:outline-none" />
+            <input type="text" id="aiChatInput" aria-label="הודעה לרופא" placeholder="מה תרצי לשאול?" class="flex-1 min-w-0 bg-transparent px-3 py-2.5 text-xs sm:text-sm focus:outline-none" />
             <button id="aiChatSendBtn" type="button" class="accent-btn px-5 py-2.5 rounded-xl text-xs sm:text-sm shrink-0 flex items-center gap-1.5"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 3v6a4.5 4.5 0 0 0 9 0V3"/><path d="M9 13.5V16a5 5 0 0 0 10 0v-2"/><circle cx="19" cy="11.5" r="2"/></svg><span>התייעצי</span></button>
           </div>
           <p class="text-[10px] text-[var(--text-muted)] px-1 font-medium">
@@ -1619,7 +1615,7 @@
             <input id="smNewRule" type="text" placeholder="הנחיה קצרה (אופציונלי, למשל: עם ארוחת צהריים)" class="input-base w-full text-xs py-2 px-3" />
             <div class="flex justify-end gap-2">
               <button id="smCancelAddBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold text-[var(--text-muted)] cursor-pointer">ביטול</button>
-              <button id="smConfirmAddBtn" type="button" class="btn-primary px-4 py-1.5 rounded-lg text-xs font-black cursor-pointer">הוסיפי ובדקי ✓</button>
+              <button id="smConfirmAddBtn" type="button" class="btn-primary px-4 py-1.5 rounded-lg text-xs font-black cursor-pointer"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>הוסיפי ובדקי</span></button>
             </div>
           </div>
         </div>
@@ -1630,9 +1626,7 @@
         <button id="smResetDefaultsBtn" type="button" class="text-[11px] font-bold text-[var(--text-muted)] hover:underline cursor-pointer">
           שחזר ברירת מחדל ↺
         </button>
-        <button id="smApproveAndSaveBtn" type="button" class="btn-primary px-5 py-2.5 rounded-xl text-xs font-black cursor-pointer">
-          אשר ושמור שינויים ✓
-        </button>
+        <button id="smApproveAndSaveBtn" type="button" class="btn-primary px-5 py-2.5 rounded-xl text-xs font-black cursor-pointer"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>אשרי ושמרי שינויים</span></button>
       </div>
     </div>
   </div>
@@ -1669,7 +1663,7 @@
 
       <div class="flex items-center gap-2 pt-1">
         <button id="cookAddShopBtn" type="button" class="flex-1 accent-btn py-3 rounded-xl text-xs sm:text-sm"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 7H6"/></svg><span>הוסיפי מצרכים לסל הקניות</span></button>
-        <button id="cookDoneCloseBtn" type="button" class="tray-elevated tray-elevated-interactive px-5 py-3 rounded-xl text-xs sm:text-sm font-black">סיימתי ✓</button>
+        <button id="cookDoneCloseBtn" type="button" class="tray-elevated tray-elevated-interactive px-5 py-3 rounded-xl text-xs sm:text-sm font-black"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg><span>סיימתי</span></button>
       </div>
     </div>
   </div>

@@ -271,7 +271,8 @@ async function main() {
       'copyProtocolWaBtn', 'printProtocolBtn', 'doctorReportBtn', 'protoEditScheduleBtn', 'randomRecipeBtn', 'supermarketModeToggleBtn',
       'copyShoppingWaBtn', 'clearCheckedShopBtn', 'addAllLowStockBtn', 'cookAddShopBtn', 'schedAutoBuildBtn', 'sendYairPushBtn',
       'exportBackupBtn', 'remindersEditSchedBtn', 'sendDailySummaryWaBtn', 'downloadIcsBtn', 'aiChatSendBtn', 'quickJumpShoppingBtn',
-      'closeSideNavBtn', 'moodTipCloseBtn', 'clearRecipeSearchBtn', 'clearMatrixSearchBtn', 'closeCookingModalBtn'];
+      'closeSideNavBtn', 'moodTipCloseBtn', 'clearRecipeSearchBtn', 'clearMatrixSearchBtn', 'closeCookingModalBtn',
+      'notifMarkReadBtn', 'recipeResetFiltersBtn', 'saveLabValBtn', 'ltRunPasteScanBtn', 'schedSaveApplyBtn', 'hideSecretPushCardBtn', 'smConfirmAddBtn', 'smApproveAndSaveBtn', 'cookDoneCloseBtn', 'doctorReportShareBtn'];
     const bad = await page.evaluate((ids) => ids.map((id) => {
       const el = document.getElementById(id);
       if (!el) return id + ': missing';
@@ -280,6 +281,24 @@ async function main() {
       return null;
     }).filter(Boolean), ids);
     check('action buttons use SVG icons, no emoji', bad.length === 0, bad.slice(0, 10));
+    await ctx.close();
+  }
+
+  // 12c. No control is cut off by the screen edge on a phone
+  {
+    const { ctx, page } = await openPage(browser, base, {});
+    const off = [];
+    for (const tab of TABS) {
+      await page.goto(base + '/#' + tab);
+      await page.reload();
+      await page.waitForTimeout(500);
+      const bad = await page.evaluate(() => [...document.querySelectorAll('main button, main input, main a')]
+        .filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1); })
+        .filter((e) => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth) return false; return true; })
+        .map((e) => e.id || e.textContent.trim().slice(0, 30)));
+      bad.forEach((b) => off.push(tab + ': ' + b));
+    }
+    check('no control is cut off on a phone', off.length === 0, off.slice(0, 10));
     await ctx.close();
   }
 
