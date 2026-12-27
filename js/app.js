@@ -7,6 +7,15 @@
      ====================================================================== */
   var STORAGE_KEY = 'lior_tray_v9_clean_full';
 
+  /* Shared action-button icons: same stroke family as the nav icons (24px grid, 1.85 stroke). */
+  var LT_ICON_PATHS = {"clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>", "calendar": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>", "pot": "<path d=\"M4 11h16a8 8 0 0 1-16 0z\"/><path d=\"M8 7c0-1.5 1-2.5 1-4M12 7c0-1.5 1-2.5 1-4M16 7c0-1.5 1-2.5 1-4\"/>", "apple": "<path d=\"M12 8c-3-2-8-1-8 4 0 5 4 9.5 8 8.5 4 1 8-3.5 8-8.5 0-5-5-6-8-4z\"/><path d=\"M12 8c0-2 1-3.5 3-4.5\"/>", "copy": "<rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h8\"/>", "print": "<path d=\"M6 9V3h12v6\"/><rect x=\"3\" y=\"9\" width=\"18\" height=\"8\" rx=\"2\"/><path d=\"M7 14h10v7H7z\"/>", "steth": "<path d=\"M4.5 3v6a4.5 4.5 0 0 0 9 0V3\"/><path d=\"M9 13.5V16a5 5 0 0 0 10 0v-2\"/><circle cx=\"19\" cy=\"11.5\" r=\"2\"/>", "dice": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1\"/><circle cx=\"15.5\" cy=\"15.5\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>", "cart": "<circle cx=\"9\" cy=\"20\" r=\"1.5\"/><circle cx=\"18\" cy=\"20\" r=\"1.5\"/><path d=\"M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 7H6\"/>", "trash": "<path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/>", "sparkle": "<path d=\"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z\"/><path d=\"M19 17v4M17 19h4\"/>", "bell": "<path d=\"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z\"/><path d=\"M10 21h4\"/>", "download": "<path d=\"M12 4v11M7 10l5 5 5-5M5 20h14\"/>", "chart": "<path d=\"M3 20h18M6 20v-6M11 20V8M16 20v-9M21 20V4\"/>", "close": "<path d=\"M6 6l12 12M18 6L6 18\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7\"/>"};
+  function ltIcon(name) {
+    var d = LT_ICON_PATHS[name];
+    if (!d) return '';
+    return '<svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  }
+  window.ltIcon = ltIcon;
+
   var supplementsData = window.LT_PROFILE.supplements;
 
   var CUSTOM_SUPPS_STORAGE_KEY = 'lior_tray_custom_supps_v1';
@@ -1755,7 +1764,7 @@
 
     var jumpBtn = document.getElementById('quickJumpShoppingBtn');
     if (jumpBtn) {
-      jumpBtn.textContent = subTab === 'recipes' ? 'מעבר לסל הקניות 🛒' : 'חזרה למתכונים 🍲';
+      jumpBtn.innerHTML = subTab === 'recipes' ? (ltIcon('cart') + '<span>מעבר לסל הקניות</span>') : (ltIcon('pot') + '<span>חזרה למתכונים</span>');
     }
 
     document.querySelectorAll('.rec-filter-btn').forEach(function (b) {
@@ -1854,8 +1863,8 @@
           '<button type="button" data-open-cook="' + r.id + '" class="tray-elevated tray-elevated-interactive px-3 py-2 rounded-xl text-[11px] font-extrabold brand-text shrink-0" title="מסך בישול ממוקד">' +
             'מצב בישול 👨‍🍳' +
           '</button>' +
-          '<button type="button" data-add-rec-shop="' + r.id + '" class="flex-1 accent-btn py-2 rounded-xl text-xs">הוסף לסל 🛒</button>' +
-          '<button type="button" data-share-rec="' + r.id + '" class="tray-elevated tray-elevated-interactive px-2.5 py-2 rounded-xl text-xs font-bold" title="העתקה לוואטסאפ">📲</button>' +
+          '<button type="button" data-add-rec-shop="' + r.id + '" class="flex-1 accent-btn py-2 rounded-xl text-xs">' + ltIcon('cart') + '<span>הוסיפי לסל</span></button>' +
+          '<button type="button" data-share-rec="' + r.id + '" class="tray-elevated tray-elevated-interactive px-2.5 py-2 rounded-xl text-xs font-bold" title="העתקה לוואטסאפ" aria-label="העתקת המתכון לוואטסאפ">' + ltIcon('copy') + '</button>' +
         '</div>';
 
       grid.appendChild(card);
@@ -1966,7 +1975,7 @@
       superBtn.className = state.supermarketMode
         ? 'accent-btn px-3.5 py-2 rounded-xl text-xs font-black'
         : 'tray-elevated tray-elevated-interactive px-3.5 py-2 rounded-xl text-xs font-extrabold brand-text';
-      superBtn.textContent = state.supermarketMode ? '✓ מצב סופר פעיל' : 'מצב סופר (יד אחת) 🛒';
+      superBtn.innerHTML = state.supermarketMode ? (ltIcon('check') + '<span>מצב סופר פעיל</span>') : (ltIcon('cart') + '<span>מצב סופר (יד אחת)</span>');
     }
 
     box.innerHTML = '';
@@ -2605,7 +2614,7 @@
               '<button type="button" data-inv-inc="' + s.id + '" class="w-7 h-7 rounded-lg tray-card text-xs font-black">+</button>' +
               '<button type="button" data-inv-refill="' + s.id + '" class="px-2 h-7 rounded-lg tray-card text-[10px] font-black brand-text">בקבוק חדש (' + s.bottleSize + ')</button>' +
             '</div>' +
-            '<button type="button" data-inv-shop="' + s.id + '" class="px-2 h-7 rounded-lg tray-card text-[10px] font-black brand-text">+ סל 🛒</button>' +
+            '<button type="button" data-inv-shop="' + s.id + '" class="px-2 h-7 rounded-lg tray-card text-[10px] font-black brand-text" aria-label="הוספה לסל הקניות">' + ltIcon('cart') + '<span>סל</span></button>' +
           '</div>' +
           '<div class="pt-1 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">' +
             '<span class="text-[10px] font-bold text-[var(--text-muted)]">חידוש בקבוק:</span>' +
@@ -4691,7 +4700,7 @@
         }
 
         sendPushBtn.disabled = true;
-        var origLabel = sendPushBtn.textContent;
+        var origLabel = sendPushBtn.innerHTML;
         sendPushBtn.textContent = 'שולח התראה...';
         try {
           var res = await fetch('/api/cron', {
@@ -4710,7 +4719,7 @@
           if (typeof showToast === 'function') showToast('שגיאת חיבור בשליחת ההתראה');
         } finally {
           sendPushBtn.disabled = false;
-          sendPushBtn.textContent = origLabel;
+          sendPushBtn.innerHTML = origLabel;
         }
       });
     }
@@ -7651,7 +7660,7 @@ var BIOMARKERS = [
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         if (window.location && /^https?:/.test(window.location.protocol)) {
           btn.disabled = true;
-          var origTxt = btn.textContent;
+          var origTxt = btn.innerHTML;
           btn.textContent = 'שולח בדיקה...';
           try {
             var r = await fetch('/api/cron?test=1&_t=' + Date.now(), { cache: 'no-store' });
@@ -7661,7 +7670,7 @@ var BIOMARKERS = [
             notifyUser('שגיאת חיבור בשליחת בדיקה');
           } finally {
             btn.disabled = false;
-            btn.textContent = origTxt;
+            btn.innerHTML = origTxt;
           }
         } else {
           notifyUser('התראות פעילות ✓ (בדיקת שרת פועלת באתר lior-tray.vercel.app)');
