@@ -9,6 +9,14 @@
 
   /* Shared action-button icons: same stroke family as the nav icons (24px grid, 1.85 stroke). */
   var LT_ICON_PATHS = {"clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>", "calendar": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/>", "pot": "<path d=\"M4 11h16a8 8 0 0 1-16 0z\"/><path d=\"M8 7c0-1.5 1-2.5 1-4M12 7c0-1.5 1-2.5 1-4M16 7c0-1.5 1-2.5 1-4\"/>", "apple": "<path d=\"M12 8c-3-2-8-1-8 4 0 5 4 9.5 8 8.5 4 1 8-3.5 8-8.5 0-5-5-6-8-4z\"/><path d=\"M12 8c0-2 1-3.5 3-4.5\"/>", "copy": "<rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h8\"/>", "print": "<path d=\"M6 9V3h12v6\"/><rect x=\"3\" y=\"9\" width=\"18\" height=\"8\" rx=\"2\"/><path d=\"M7 14h10v7H7z\"/>", "steth": "<path d=\"M4.5 3v6a4.5 4.5 0 0 0 9 0V3\"/><path d=\"M9 13.5V16a5 5 0 0 0 10 0v-2\"/><circle cx=\"19\" cy=\"11.5\" r=\"2\"/>", "dice": "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><circle cx=\"8.5\" cy=\"8.5\" r=\"1\"/><circle cx=\"15.5\" cy=\"15.5\" r=\"1\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>", "cart": "<circle cx=\"9\" cy=\"20\" r=\"1.5\"/><circle cx=\"18\" cy=\"20\" r=\"1.5\"/><path d=\"M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 7H6\"/>", "trash": "<path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13\"/>", "sparkle": "<path d=\"M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z\"/><path d=\"M19 17v4M17 19h4\"/>", "bell": "<path d=\"M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z\"/><path d=\"M10 21h4\"/>", "download": "<path d=\"M12 4v11M7 10l5 5 5-5M5 20h14\"/>", "chart": "<path d=\"M3 20h18M6 20v-6M11 20V8M16 20v-9M21 20V4\"/>", "close": "<path d=\"M6 6l12 12M18 6L6 18\"/>", "send": "<path d=\"M21 3L10 14\"/><path d=\"M21 3l-7 18-4-7-7-4z\"/>", "heart": "<path d=\"M12 20S3.5 15 3.5 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 8.5 2.8C20.5 15 12 20 12 20z\"/>", "check": "<path d=\"M5 12.5l4.5 4.5L19 7\"/>"};
+  /* Rendered 3D objects (tools/render3d.py). Decorative: the text next to them carries the meaning. */
+  var ART_BY_ID = { supp_iron: 'iron', supp_b12: 'b12', supp_probiotic: 'probiotic', supp_d3: 'd3', supp_zinc: 'zinc', supp_magnesium: 'magnesium',
+    st_iron: 'iron', st_breakfast: 'b12a', st_snack: 'probiotic', st_lunch: 'd3', st_dinner: 'zinc', st_night: 'magnesium' };
+  /* A glossy 3D tube that fills to pct (js/motion.js animates it, css/board.css draws it). */
+  function ring3d(pct, color) { return window.LTBoard ? window.LTBoard.ring(pct, color) : ''; }
+  function art3d(key, cls) {
+    return '<img class="o3 ' + (cls || '') + '" src="/img/3d/' + (ART_BY_ID[key] || (/^supp_|^st_/.test(key) ? 'b12' : key)) + '.webp" alt="" width="384" height="384" decoding="async">';
+  }
   function ltIcon(name) {
     var d = LT_ICON_PATHS[name];
     if (!d) return '';
@@ -954,8 +962,10 @@
     var badgeEl = document.getElementById('heroCurrentMealBadge');
     var titleEl = document.getElementById('heroCurrentMealTitle');
     var foodEl = document.getElementById('heroCurrentMealQuickFood');
-    if (badgeEl) badgeEl.textContent = curSt.icon + ' התחנה עכשיו • ' + curSt.time;
-    if (titleEl) titleEl.textContent = curSt.title;
+    if (badgeEl) badgeEl.textContent = 'התחנה עכשיו • ' + curSt.time;
+    var heroArt = document.getElementById('heroArt');
+    if (heroArt && heroArt.getAttribute('data-st') !== curSt.slotKey) { heroArt.setAttribute('data-st', curSt.slotKey); heroArt.innerHTML = art3d(curSt.slotKey); }
+    if (titleEl) titleEl.textContent = curSt.title.replace(/^\d\d:\d\d\s*•\s*/, '');
     if (foodEl) foodEl.textContent = curSt.quickFood;
 
     // Segmented 12-Step Progress Bar + Live Dual-Ring Infographic
@@ -1059,7 +1069,7 @@
           (pausedSick ? 'opacity-45 line-through' : (bothDone ? 'is-done' : (isNow ? 'is-now' : '')));
         return '<button type="button" data-ribbon-jump="' + st.slotKey + '" class="' + cls + '">' +
           '<div class="flex items-center justify-center gap-1">' +
-            '<span class="text-xs leading-none">' + (bothDone ? '✓' : st.icon) + '</span>' +
+            '<span class="text-xs leading-none">' + (bothDone ? '✓' : art3d(st.slotKey, 'o3-xs')) + '</span>' +
             '<span class="text-[11px] font-black tabular-nums ' + (bothDone || isNow ? 'brand-text' : 'text-[var(--text-muted)]') + '">' + dispTime + '</span>' +
           '</div>' +
           '<div class="text-[10px] font-bold truncate text-[var(--text-muted)]">' + st.shortLabel.split(' +')[0] + '</div>' +
@@ -1168,7 +1178,7 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'missed-v2-item is-pill';
-      btn.innerHTML = '<span class="mi-time">' + supp.dueTimeStr + '</span><span class="mi-name">' + supp.shortName.split(' (')[0] + '</span><span class="mi-act">לקחתי ✓</span>';
+      btn.innerHTML = art3d(supp.id, 'o3-md') + '<span class="mi-time">' + supp.dueTimeStr + '</span><span class="mi-name">' + supp.shortName.split(' (')[0] + '</span><span class="mi-act">לקחתי ✓</span>';
       btn.onclick = function () {
         var prev = supplementsData.filter(function (s) { return !!dObj.checkedSupplements[s.id]; }).length;
         setSupplementChecked(dObj, supp.id, true);
@@ -1246,9 +1256,10 @@
           var b = document.createElement('button');
           b.type = 'button';
           var filled = n <= wCount;
-          b.className = 'w-6 h-6 rounded-lg text-xs flex items-center justify-center transition border ' +
-            (filled ? 'brand-soft-box scale-105' : 'tray-elevated opacity-45 hover:opacity-85');
-          b.textContent = '💧';
+          b.className = 'water-dot' + (filled ? ' on' : '');
+          b.innerHTML = '<i></i>';
+          b.setAttribute('aria-label', n + ' כוסות');
+          b.setAttribute('aria-pressed', filled ? 'true' : 'false');
           b.onclick = function () {
             dObj.waterCount = (dObj.waterCount === n) ? n - 1 : n;
             playChime('tap');
@@ -1478,7 +1489,6 @@
       return;
     }
     visibleList.forEach(function (s) {
-      var vMeta = getPillVisualMeta(s);
       var isDone = !!dObj.checkedSupplements[s.id];
       var isMissed = missedIds.indexOf(s.id) !== -1;
       var stock = state.pillInventory[s.id] !== undefined ? state.pillInventory[s.id] : 30;
@@ -1521,7 +1531,7 @@
           '<p class="pr-rule">' + s.shortRule + '</p>' +
           b12Extra +
         '</div>' +
-        '<div class="pr-icon bottle-vis-badge ' + vMeta.tone + '" aria-hidden="true">' + vMeta.svg + '</div>';
+        art3d(s.id, 'o3-xl pr-art');
 
       container.appendChild(card);
     });
@@ -1562,10 +1572,7 @@
 
       card.innerHTML =
         '<div class="flex flex-col items-center gap-1.5 shrink-0 pt-0.5">' +
-          '<div class="w-11 h-11 rounded-xl flex items-center justify-center text-xl ' +
-            (isDone || isLiveNow ? 'bg-[#5B21B6] text-white' : 'pill-icon-tile') + '">' +
-            st.icon +
-          '</div>' +
+          art3d(st.slotKey, 'o3-lg') +
           '<span class="text-[11px] font-black tabular-nums ' + (isLiveNow ? 'brand-text' : 'text-[var(--text-muted)]') + '">' + st.time + '</span>' +
         '</div>' +
         '<div class="flex-1 min-w-0 space-y-2">' +
@@ -1632,16 +1639,16 @@
     var mapBox = document.getElementById('protoDynamicScheduleMap');
     if (mapBox) {
       var mapItems = [
-        { icon: '🩸', time: sched.st_iron, title: 'ברזל 25mg', sub: 'קפה/חלב מ-' + schedCheck.coffeeSafeTime },
-        { icon: '❄️', time: sched.st_breakfast, title: '½ B12 + בוקר', sub: 'ארוחה ללא חלב' },
-        { icon: '🦠', time: sched.st_snack, title: 'פרוביוטיקה', sub: 'מים בטמפ׳ החדר' },
-        { icon: '☀️', time: sched.st_lunch, title: 'D3+K2 & ½ B12', sub: 'עם שומן בריא' },
-        { icon: '🛡️', time: sched.st_dinner, title: 'אבץ 22mg', sub: 'ערב קל ללא חלב' },
-        { icon: '🌙', time: sched.st_night, title: 'מגנזיום 200', sub: schedCheck.zincMagGapHours + 'ש׳ אחרי אבץ' }
+        { icon: 'st_iron', time: sched.st_iron, title: 'ברזל 25mg', sub: 'קפה/חלב מ-' + schedCheck.coffeeSafeTime },
+        { icon: 'st_breakfast', time: sched.st_breakfast, title: '½ B12 + בוקר', sub: 'ארוחה ללא חלב' },
+        { icon: 'st_snack', time: sched.st_snack, title: 'פרוביוטיקה', sub: 'מים בטמפ׳ החדר' },
+        { icon: 'st_lunch', time: sched.st_lunch, title: 'D3+K2 & ½ B12', sub: 'עם שומן בריא' },
+        { icon: 'st_dinner', time: sched.st_dinner, title: 'אבץ 22mg', sub: 'ערב קל ללא חלב' },
+        { icon: 'st_night', time: sched.st_night, title: 'מגנזיום 200', sub: schedCheck.zincMagGapHours + 'ש׳ אחרי אבץ' }
       ];
       mapBox.innerHTML = mapItems.map(function (it) {
         return '<div class="tray-card p-3.5 text-center space-y-1.5">' +
-          '<div class="w-8 h-8 mx-auto rounded-xl pill-icon-tile flex items-center justify-center text-base">' + it.icon + '</div>' +
+          art3d(it.icon, 'o3-xl') +
           '<div class="text-xs font-black brand-text tabular-nums">' + it.time + '</div>' +
           '<div class="text-xs font-black">' + it.title + '</div>' +
           '<div class="text-[10px] text-[var(--text-muted)] font-medium">' + it.sub + '</div>' +
@@ -1676,7 +1683,7 @@
         el.innerHTML =
           '<div class="flex items-center justify-between gap-2">' +
             '<div class="flex items-center gap-3 min-w-0">' +
-              '<div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 ' + s.badgeBg + '">' + s.icon + '</div>' +
+              art3d(s.id, 'o3-xl') +
               '<div class="min-w-0">' +
                 '<div class="text-sm font-black wrap-text">' + s.shortName + '</div>' +
                 '<div class="text-[12px] font-bold wrap-text brand-text">' + s.dose + '</div>' +
@@ -1685,7 +1692,7 @@
             '</div>' +
             '<div class="flex flex-col items-end gap-1 shrink-0">' +
               '<span class="text-xs font-black px-2.5 py-0.5 rounded-full tray-card brand-text tabular-nums">' + s.dueTimeStr + '</span>' +
-              '<span class="text-[10px] font-black ' + (taken ? 'brand-text' : 'text-[var(--text-muted)]') + '">' +
+              '<span class="num text-[10px] font-black ' + (taken ? 'brand-text' : 'text-[var(--text-muted)]') + '">' +
                 (taken ? '✓ נלקח היום' : 'מלאי: ' + stock + ' יח׳') +
               '</span>' +
             '</div>' +
@@ -1720,10 +1727,8 @@
         col.title = 'יום ' + weekDayFullNames[i] + ': ' + p + '/6 כדורים, ' + m + '/6 ארוחות';
         col.innerHTML =
           '<span class="text-[10px] font-black tabular-nums ' + (pct >= 75 ? 'brand-text' : 'text-[var(--text-muted)]') + '">' + pct + '%</span>' +
-          '<div class="w-full max-w-[36px] flex-1 tray-card rounded-xl flex items-end overflow-hidden">' +
-            '<div class="w-full rounded-t-lg transition-all duration-300 ' +
-              (pct >= 75 ? 'bg-[var(--ring-primary)]' : 'bg-[var(--ring-secondary)]') +
-              '" style="height:' + barH + '%"></div>' +
+          '<div class="bar3d flex-1">' +
+            '<div class="' + (pct >= 75 ? 'is-full' : '') + '" style="height:' + barH + '%"></div>' +
           '</div>' +
           '<span class="text-xs font-black ' + (isToday ? 'brand-text' : 'text-[var(--text-muted)]') + '">' + weekDayShortNames[i] + '</span>';
         chart.appendChild(col);
@@ -2243,7 +2248,7 @@
             '<span class="w-1.5 h-1.5 rounded-full ' + dotCls + '"></span>' +
             '<span class="text-xs font-black brand-text tabular-nums">' + (draft[d.key] || '07:00') + '</span>' +
           '</div>' +
-          '<div class="text-[11px] font-extrabold truncate">' + d.icon + ' ' + d.short + '</div>' +
+          art3d(d.key, 'o3-md') + '<div class="text-[11px] font-extrabold truncate">' + d.short + '</div>' +
         '</div>';
       }).join('');
     }
@@ -2265,7 +2270,7 @@
         return '<div class="tray-elevated p-3.5 rounded-2xl space-y-2.5 border transition ' + wrapBorder + '">' +
           '<div class="flex items-start justify-between gap-2">' +
             '<div class="flex items-center gap-2 min-w-0">' +
-              '<div class="w-8 h-8 rounded-xl pill-icon-tile flex items-center justify-center text-base shrink-0">' + d.icon + '</div>' +
+              art3d(d.key, 'o3-lg') +
               '<div class="min-w-0">' +
                 '<div class="text-xs font-black wrap-text">' + d.label + '</div>' +
                 '<div class="text-[10px] font-semibold text-[var(--text-muted)] wrap-text">' + d.sub + '</div>' +
@@ -2450,7 +2455,8 @@
           '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="var(--track-bg)" stroke-width="' + sw + '" />' +
           '<circle data-select-metric="' + m.key + '" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + m.color + '" stroke-width="' + sw + '" ' +
             'stroke-linecap="round" stroke-dasharray="' + dash.toFixed(1) + ' ' + circ.toFixed(1) + '" ' +
-            'style="cursor:pointer;transition:all 0.35s ease;opacity:' + (isSel ? '1' : '0.62') + '" />'
+            'style="cursor:pointer;transition:all 0.35s ease;opacity:' + (isSel ? '1' : '0.7') + '" />' +
+          '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + sw * 0.2) + '" fill="none" stroke="#fff" stroke-width="' + (sw * 0.24).toFixed(1) + '" stroke-opacity="' + (isSel ? '.75' : '.4') + '" stroke-linecap="round" pointer-events="none" stroke-dasharray="' + (dash * (r + sw * 0.2) / r).toFixed(1) + ' ' + (circ * 1.1).toFixed(1) + '" />'
         );
       });
       donutSvg.innerHTML = svgParts.join('');
@@ -2476,7 +2482,7 @@
             '<span class="w-3 h-3 rounded-full shrink-0" style="background:' + m.color + '"></span>' +
             '<div class="min-w-0">' +
               '<div class="text-xs font-black truncate">' + m.short + '</div>' +
-              '<div class="text-[10px] text-[var(--text-muted)] font-bold">' + m.current + ' ' + m.unit + ' ← יעד ' + m.optimal + '+</div>' +
+              '<div class="num text-[10px] text-[var(--text-muted)] font-bold">' + m.current + ' ' + m.unit + ' ← יעד ' + m.optimal + '+</div>' +
             '</div>' +
           '</div>' +
           '<span class="text-xs font-black tabular-nums" style="color:' + m.color + '">' + p + '%</span>';
@@ -2581,7 +2587,7 @@
           '</div>' +
           '<div class="flex items-baseline justify-between">' +
             '<span class="text-xl font-black tabular-nums" style="color:' + m.color + '">' + m.current + ' <span class="text-[10px] font-bold text-[var(--text-muted)]">' + m.unit + '</span></span>' +
-            '<span class="text-[11px] font-bold text-[var(--text-muted)]">יעד: ' + m.optimal + '+</span>' +
+            '<span class="num text-[11px] font-bold text-[var(--text-muted)]">יעד: ' + m.optimal + '+</span>' +
           '</div>' +
           '<div class="w-full h-1.5 rounded-full progress-track overflow-hidden">' +
             '<div class="h-full rounded-full transition-all duration-300" style="width:' + pct + '%;background:' + m.color + '"></div>' +
@@ -2606,30 +2612,21 @@
         var qty = state.pillInventory[s.id] !== undefined ? state.pillInventory[s.id] : 30;
         var pct = Math.min(100, Math.round((qty / s.bottleSize) * 100));
         var low = qty <= 10;
-        var circ = 2 * Math.PI * 22;
-        var dash = (pct / 100) * circ;
-        var ringColor = low ? '#F59E0B' : ((s.darkAccentHex || '#A78BFA'));
 
         var card = document.createElement('div');
         card.className = 'tray-elevated p-3.5 space-y-3 border ' + (low ? 'border-[var(--warn-border)] bg-[var(--warn-bg)]' : 'border-transparent');
         card.innerHTML =
           '<div class="flex items-center justify-between gap-2">' +
             '<div class="flex items-center gap-2.5 min-w-0">' +
-              '<div class="relative w-14 h-14 shrink-0">' +
-                '<svg viewBox="0 0 56 56" class="w-full h-full -rotate-90">' +
-                  '<circle cx="28" cy="28" r="22" fill="none" stroke="var(--track-bg)" stroke-width="5" />' +
-                  '<circle cx="28" cy="28" r="22" fill="none" stroke="' + ringColor + '" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + dash.toFixed(1) + ' ' + circ.toFixed(1) + '" />' +
-                '</svg>' +
-                '<div class="absolute inset-0 flex items-center justify-center text-xs font-black tabular-nums">' + qty + '</div>' +
-              '</div>' +
+              '<div class="inv-ring shrink-0">' + ring3d(pct, low ? '#FFB020' : '') + '<b class="num">' + qty + '</b></div>' +
               '<div class="min-w-0">' +
-                '<div class="text-xs font-black wrap-text">' + s.icon + ' ' + s.shortName.split(' (')[0] + '</div>' +
+                '<div class="text-xs font-black wrap-text">' + s.shortName.split(' (')[0] + '</div>' +
                 '<div class="text-[10px] text-[var(--text-muted)] font-bold wrap-text">' + s.brand + '</div>' +
-                '<div class="text-[10px] font-black mt-0.5 ' + (low ? 'text-[var(--warn-text)]' : 'brand-text') + '">' +
+                '<div class="num text-[10px] font-black mt-0.5 ' + (low ? 'text-[var(--warn-text)]' : 'brand-text') + '">' +
                   (low ? '⚠️ מלאי נמוך — הזמיני בקרוב!' : '✓ מספיק לכ-' + qty + ' ימים') +
                 '</div>' +
               '</div>' +
-            '</div>' +
+            '</div>' + art3d(s.id, 'o3-lg') +
           '</div>' +
           '<div class="flex items-center justify-between gap-1.5">' +
             '<div class="flex items-center gap-1">' +
@@ -2811,7 +2808,9 @@
         b.type = 'button';
         b.className = 'px-3 py-2 rounded-xl text-xs font-black text-right transition border ' +
           (active ? 'bg-[#5B21B6] text-white border-[#5B21B6]' : 'tray-card border-[var(--border-subtle)] hover:border-[#7C3AED]');
-        b.textContent = s.icon + ' ' + s.shortName.split(' (')[0];
+        b.innerHTML = art3d(s.id, 'o3-sm');
+        b.appendChild(document.createTextNode(s.shortName.split(' (')[0]));
+        b.classList.add('has-o3');
         b.onclick = function () { state.matrixPillId = s.id; renderMatrixTab(); };
         pBox.appendChild(b);
       });
@@ -2919,7 +2918,7 @@
         return '<div class="tray-elevated p-4 space-y-2 border-r-4 border-[#5B21B6]">' +
           '<div class="flex items-center justify-between">' +
             '<span class="inline-flex items-center gap-1.5 text-xs font-black brand-text tabular-nums">' +
-              '<span class="text-base">' + st.icon + '</span>' + st.time +
+              art3d(st.slotKey, 'o3-md') + st.time +
             '</span>' +
             '<span class="text-[10px] font-black px-2 py-0.5 rounded-full tray-card text-[var(--text-muted)]">חוזר יומי ↻</span>' +
           '</div>' +
@@ -2993,9 +2992,9 @@
 
     bar.innerHTML =
       '<span class="brand-text font-black">🩺 תיק ליאור חי (' + il.timeStr + ')</span>' +
-      '<span class="text-[var(--text-main)]">🩸 פריטין: ' + ferritinVal + '</span>' +
-      '<span class="text-[var(--text-main)]">❄️ B12: ' + b12Val + '</span>' +
-      '<span class="brand-text font-black">💊 היום: ' + donePills + '/' + supplementsData.length + '</span>' +
+      '<span class="num">פריטין: ' + ferritinVal + '</span>' +
+      '<span class="num" dir="ltr">B12: ' + b12Val + '</span>' +
+      '<span class="num brand-text font-black">היום: ' + donePills + '/' + supplementsData.length + '</span>' +
       (function () {
         try {
           var r = window.__ltStorage ? window.__ltStorage.get('lior_tray_scanned_labs_v1') : null;
@@ -3006,8 +3005,8 @@
         } catch (e) { ltWarn(e); }
         return '';
       })() +
-      '<span class="text-[var(--text-main)]">💧 מים: ' + (todayObj.waterCount || 0) + '/' + (state.waterGoal || 10) + '</span>' +
-      '<span class="' + (missedTotal > 0 ? 'text-[var(--danger-text)]' : 'text-[var(--text-muted)]') + '">' +
+      '<span class="num">מים: ' + (todayObj.waterCount || 0) + '/' + (state.waterGoal || 10) + '</span>' +
+      '<span class="num ' + (missedTotal > 0 ? 'text-[var(--danger-text)]' : 'text-[var(--text-muted)]') + '">' +
         (missedTotal > 0 ? ('🚨 פוספסו: ' + missedTotal) : ('🍽️ ' + liveInfo.currentStation.shortLabel)) +
       '</span>';
   }
@@ -4622,6 +4621,7 @@
     if (typeof window.syncSideNavUI === 'function') window.syncSideNavUI(tabName);
     saveLocalUiOnly();
     renderAll();
+    if (window.LTMotion) window.LTMotion.enter(tabName);
     try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
   }
 
@@ -7405,8 +7405,7 @@ var BIOMARKERS = [
 
       var waterEl = document.getElementById('kpiWaterVal');
       if (waterEl) {
-        var parts = String(waterEl.textContent || '0/10').split('/');
-        var drunk = parseInt(parts[0], 10) || 0;
+        var drunk = parseInt(waterEl.getAttribute('data-water'), 10) || 0;
         if (drunk < 8) {
           items.push({
             tone: 'info',

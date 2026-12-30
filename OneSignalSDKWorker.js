@@ -10,20 +10,38 @@ try {
   // Offline on first install: push will attach on the next update.
 }
 
-const CACHE = 'lior-tray-shell-v8';
+const CACHE = 'lior-tray-shell-v9';
 const SHELL = [
   '/',
   '/index.html',
   '/css/app.css',
   '/css/board.css',
   '/js/profile.js',
+  '/js/motion.js',
   '/js/board.js',
   '/js/app.js',
   '/js/a11y.js',
   '/manifest.json',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/icons/apple-touch-icon.png'
+  '/icons/apple-touch-icon.png',
+  '/img/3d/iron.webp',
+  '/img/3d/probiotic.webp',
+  '/img/3d/magnesium.webp',
+  '/img/3d/zinc.webp',
+  '/img/3d/d3.webp',
+  '/img/3d/b12.webp',
+  '/img/3d/b12a.webp',
+  '/img/3d/b12b.webp',
+  '/img/3d/great.webp',
+  '/img/3d/tired.webp',
+  '/img/3d/lowSugar.webp',
+  '/img/3d/nausea.webp',
+  '/img/3d/ring.webp',
+  '/img/3d/bead.webp',
+  '/img/3d/check.webp',
+  '/img/3d/flame.webp',
+  '/img/3d/glass.webp'
 ];
 
 self.addEventListener('install', (event) => {
