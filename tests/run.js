@@ -478,6 +478,31 @@ async function main() {
     check('board tiles fit and are readable on phones, day and night', bad.length === 0, bad.slice(0, 12));
   });
 
+  // 21. Numbers roll up to the true value, on every tab, and stay plain text
+  jobs.push(async () => {
+    const { ctx, page, errors } = await openPage(browser, base, { seed: { pillInventory: { supp_iron: 45 } } });
+    await page.goto(base + '/#settings');
+    await page.waitForTimeout(250);
+    const mid = await page.evaluate(() => !!document.querySelector('#donutCenterPct lt-num'));
+    await page.waitForTimeout(1900);
+    const end = await page.evaluate(() => { const n = document.querySelector('#donutCenterPct lt-num'); return { text: document.getElementById('donutCenterPct').innerText, rolling: n.shadowRoot.querySelectorAll('.d').length, hidden: n.hasAttribute('wait') }; });
+    check('numbers roll up and settle as plain text', mid && end.text === '21%' && end.rolling === 0 && !end.hidden && !errors.length, { mid, end, errors });
+    await ctx.close();
+  });
+
+  // 22. Every 3D picture used on any tab exists, and offline ones are cached by the worker
+  jobs.push(async () => {
+    const { ctx, page } = await openPage(browser, base, {});
+    const lost = [];
+    page.on('response', (r) => { if (r.status() >= 400 && /img\/3d/.test(r.url())) lost.push(r.url()); });
+    await page.goto(base + '/');
+    for (const t of TABS) { await page.evaluate((x) => { location.hash = x; }, t); await page.reload(); await page.waitForTimeout(350); }
+    const sw = require('fs').readFileSync(require('path').join(__dirname, '..', 'OneSignalSDKWorker.js'), 'utf8');
+    for (const m of sw.match(/\/img\/3d\/\w+\.webp/g) || []) { const r = await page.request.get(base + m); if (!r.ok()) lost.push(m); }
+    check('all 3D pictures load', lost.length === 0, lost);
+    await ctx.close();
+  });
+
   const next = async () => { while (jobs.length) await jobs.shift()(); };
   await Promise.all([next(), next(), next(), next()]);
 

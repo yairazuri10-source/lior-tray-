@@ -333,6 +333,7 @@
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
 
           <!-- Right Side: Dual-Ring Infographic + Active Station Focus -->
+          <div id="heroArt" aria-hidden="true"></div>
           <div id="heroFocusRow" class="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-6 min-w-0 flex-1">
             <!-- Live Dual-Ring Daily Progress Infographic -->
             <div class="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 self-center sm:self-auto">
@@ -513,10 +514,10 @@
           <div class="sm:border-r sm:border-[var(--border-subtle)] sm:pr-4 space-y-2 shrink-0">
             <span class="text-xs font-black text-[var(--text-muted)] block">איך הבטן והאנרגיה?</span>
             <div class="grid grid-cols-2 gap-1.5">
-              <button type="button" data-mood="great" class="mood-btn tray-elevated px-2.5 py-1.5 rounded-xl text-xs font-bold">✨ מעולה</button>
-              <button type="button" data-mood="lowSugar" class="mood-btn tray-elevated px-2.5 py-1.5 rounded-xl text-xs font-bold">📉 סוכר נמוך</button>
-              <button type="button" data-mood="nausea" class="mood-btn tray-elevated px-2.5 py-1.5 rounded-xl text-xs font-bold">🤢 בחילה</button>
-              <button type="button" data-mood="tired" class="mood-btn tray-elevated px-2.5 py-1.5 rounded-xl text-xs font-bold">😴 עייפה</button>
+              <button type="button" data-mood="great" class="mood-btn tray-elevated px-2.5 py-1.5 rounded-xl text-xs font-bold"><img class="o3 o3-sm" src="/img/3d/great.webp" alt="" width="384" height="384" decoding="async">מעולה</button>
+              <button type="button" data-mood="lowSugar" class="mood-btn tray-elevated px-2.5 py-1.5 rounded-xl text-xs font-bold"><img class="o3 o3-sm" src="/img/3d/lowSugar.webp" alt="" width="384" height="384" decoding="async">סוכר נמוך</button>
+              <button type="button" data-mood="nausea" class="mood-btn tray-elevated px-2.5 py-1.5 rounded-xl text-xs font-bold"><img class="o3 o3-sm" src="/img/3d/nausea.webp" alt="" width="384" height="384" decoding="async">בחילה</button>
+              <button type="button" data-mood="tired" class="mood-btn tray-elevated px-2.5 py-1.5 rounded-xl text-xs font-bold"><img class="o3 o3-sm" src="/img/3d/tired.webp" alt="" width="384" height="384" decoding="async">עייפה</button>
             </div>
           </div>
         </div>
@@ -582,6 +583,7 @@
          ====================================================================== -->
     <section id="tab-protocol" class="tab-panel hidden space-y-5">
       <div class="tab-hero-strip">
+        <img class="o3 hero-o3" src="/img/3d/book.webp" alt="" width="384" height="384" decoding="async">
         <div>
           <div class="tab-hero-kicker">מדריך קליני אישי</div>
           <h2 class="text-lg sm:text-xl font-black text-white">הפרוטוקול המלא והתמדה שבועית</h2>
@@ -612,7 +614,7 @@
           <div class="tray-elevated p-4 border-t-[3px] border-[var(--ring-primary)] space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="text-xs font-black brand-text">הפרדת ברזל</span>
-              <span class="text-base">⛔</span>
+              <img class="o3 o3-lg" src="/img/3d/iron.webp" alt="" width="384" height="384" decoding="async">
             </div>
             <div class="text-sm font-black">שעתיים מקפה, חלב וסויה</div>
             <p class="text-[11px] text-[var(--text-muted)] font-medium leading-relaxed">מונע חסימת ספיגה של ברזל Thorne הבוקר.</p>
@@ -620,7 +622,7 @@
           <div class="tray-elevated p-4 border-t-[3px] border-[var(--brand-mid)] space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="text-xs font-black brand-text">פיצול B12</span>
-              <span class="text-base">❄️</span>
+              <img class="o3 o3-lg" src="/img/3d/b12.webp" alt="" width="384" height="384" decoding="async">
             </div>
             <div id="protoGoldenB12Times" class="text-sm font-black">½ ב-08:30 + ½ ב-14:00</div>
             <p class="text-[11px] text-[var(--text-muted)] font-medium leading-relaxed">נשמר במקום קריר ויבש (לא במקרר), עם ארוחה ללא מוצרי חלב.</p>
@@ -628,7 +630,7 @@
           <div class="tray-elevated p-4 border-t-[3px] border-[var(--brand-light)] space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="text-xs font-black brand-text">אבץ 22mg בערב</span>
-              <span class="text-base">🛡️</span>
+              <img class="o3 o3-lg" src="/img/3d/zinc.webp" alt="" width="384" height="384" decoding="async">
             </div>
             <div class="text-sm font-black">רק עם ארוחת ערב קלה</div>
             <p id="protoGoldenZincRule" class="text-[11px] text-[var(--text-muted)] font-medium leading-relaxed">בלי חלב ועודף סיבים, ומופרד 13ש׳ מברזל הבוקר.</p>
@@ -636,7 +638,7 @@
           <div class="tray-elevated p-4 border-t-[3px] border-[var(--ring-secondary)] space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="text-xs font-black brand-text">ייצוב סוכר</span>
-              <span class="text-base">📉</span>
+              <img class="o3 o3-lg" src="/img/3d/bowl.webp" alt="" width="384" height="384" decoding="async">
             </div>
             <div class="text-sm font-black">ללא צומות ארוכים</div>
             <p class="text-[11px] text-[var(--text-muted)] font-medium leading-relaxed">ארוחות מסודרות למניעת חולשה, סחרחורת ובחילה.</p>
@@ -713,7 +715,11 @@
          ====================================================================== -->
     <section id="tab-recipes" class="tab-panel hidden space-y-5">
 
-      <!-- Clean Full-Width Segmented Mode Bar (Zero Empty Space!) -->
+      <div class="tab-hero-strip">
+        <img class="o3 hero-o3" src="/img/3d/bowl.webp" alt="" width="384" height="384" decoding="async">
+        <div><h2 class="text-lg sm:text-xl font-black text-white">מתכונים וקניות</h2></div>
+      </div>
+
       <div class="tray-card p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="grid grid-cols-2 sm:inline-flex gap-1.5 p-1 rounded-2xl tray-elevated">
           <button type="button" data-recipes-view="recipes" class="recipes-view-btn accent-btn px-4 sm:px-6 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-2">
@@ -848,6 +854,7 @@
          ====================================================================== -->
     <section id="tab-settings" class="tab-panel hidden space-y-5">
       <div class="tab-hero-strip">
+        <img class="o3 hero-o3" src="/img/3d/tube.webp" alt="" width="384" height="384" decoding="async">
         <div>
           <div class="tab-hero-kicker">מעקב ויזואלי נקי</div>
           <h2 class="text-lg sm:text-xl font-black text-white">מדדי דם ומלאי בקבוקים</h2>
@@ -940,6 +947,7 @@
          ====================================================================== -->
     <section id="tab-config" class="tab-panel hidden space-y-5">
       <div class="tab-hero-strip">
+        <img class="o3 hero-o3" src="/img/3d/gear.webp" alt="" width="384" height="384" decoding="async">
         <div>
           <div class="tab-hero-kicker">ניהול וסנכרון אישי</div>
           <h2 class="text-lg sm:text-xl font-black text-white">הגדרות, בדיקות דם ושעות</h2>
@@ -1270,6 +1278,7 @@
          ====================================================================== -->
     <section id="tab-matrix" class="tab-panel hidden space-y-5">
       <div class="tab-hero-strip">
+        <img class="o3 hero-o3" src="/img/3d/shield.webp" alt="" width="384" height="384" decoding="async">
         <div>
           <div class="tab-hero-kicker">בדיקת בטיחות וספיגה</div>
           <h2 class="text-lg sm:text-xl font-black text-white">מותר / אסור — בודק שילובים חכם</h2>
@@ -1359,6 +1368,7 @@
          ====================================================================== -->
     <section id="tab-reminders" class="tab-panel hidden space-y-5">
       <div class="tab-hero-strip">
+        <img class="o3 hero-o3" src="/img/3d/bell.webp" alt="" width="384" height="384" decoding="async">
         <div>
           <div class="tab-hero-kicker">סנכרון והתראות</div>
           <h2 class="text-lg sm:text-xl font-black text-white">תזכורות ליומן האייפון ולוואטסאפ</h2>
@@ -1405,9 +1415,7 @@
         <!-- Doctor Header -->
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl gemini-badge-grad flex items-center justify-center text-white text-2xl font-black shadow-sm shrink-0">
-              🩺
-            </div>
+            <img class="o3 o3-hero" src="/img/3d/heart.webp" alt="" width="384" height="384" decoding="async">
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <h2 class="text-lg sm:text-xl font-black">
@@ -1623,6 +1631,7 @@
        APPLICATION ENGINE (100% SELF-CONTAINED, CLEAN, ERROR-PROOF)
        ====================================================================== -->
   <script src="js/profile.js"></script>
+  <script src="js/motion.js"></script>
   <script src="js/board.js"></script>
   <script src="js/app.js"></script>
   <script src="js/a11y.js"></script>
