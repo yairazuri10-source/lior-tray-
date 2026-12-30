@@ -996,44 +996,6 @@
     }
     if (ringPctLbl) ringPctLbl.textContent = totalPct + '%';
 
-    // Live 2-Hour Iron -> Coffee/Soy/Dairy Separation Timer
-    var timerBar = document.getElementById('ironSafetyTimerBar');
-    var timerText = document.getElementById('ironTimerText');
-    var timerBadge = document.getElementById('ironTimerBadge');
-    var timerIcon = document.getElementById('ironTimerIcon');
-    var todayObj = state.days[il.dayIndex] || createEmptyDay();
-    if (timerBar && todayObj.checkedSupplements['supp_iron'] && todayObj.ironTakenAtMs) {
-      var elapsedMs = Date.now() - todayObj.ironTakenAtMs;
-      var totalWaitMs = 120 * 60000;
-      var remMs = totalWaitMs - elapsedMs;
-      var unlockDate = new Date(todayObj.ironTakenAtMs + totalWaitMs);
-      var unlockStr = String(unlockDate.getHours()).padStart(2, '0') + ':' + String(unlockDate.getMinutes()).padStart(2, '0');
-      var pctCoffee = Math.max(0, Math.min(100, Math.round((elapsedMs / totalWaitMs) * 100)));
-
-      timerBar.classList.remove('hidden');
-      if (remMs > 0) {
-        var remMinTotal = Math.ceil(remMs / 60000);
-        var rh = Math.floor(remMinTotal / 60);
-        var rm = remMinTotal % 60;
-        var remFmt = rh + ':' + String(rm).padStart(2, '0');
-        timerBar.className = 'coffee-timer-card coffee-wait px-4 py-3 rounded-xl space-y-2';
-        if (timerIcon) timerIcon.textContent = '☕';
-        if (timerText) timerText.textContent = 'קפה / חלב מותר בעוד ' + remFmt + ' (בשעה ' + unlockStr + ')';
-        if (timerBadge) timerBadge.textContent = unlockStr;
-        var progEl = document.getElementById('coffeeTimerProgressFill');
-        if (progEl) progEl.style.width = pctCoffee + '%';
-      } else {
-        timerBar.className = 'coffee-timer-card coffee-ready px-4 py-3 rounded-xl space-y-2';
-        if (timerIcon) timerIcon.textContent = '✓';
-        if (timerText) timerText.textContent = 'עברו שעתיים מהברזל (מאז ' + unlockStr + ') — מותר קפה, חלב או סויה בכיף!';
-        if (timerBadge) timerBadge.textContent = 'מותר קפה';
-        var progEl2 = document.getElementById('coffeeTimerProgressFill');
-        if (progEl2) progEl2.style.width = '100%';
-      }
-    } else if (timerBar) {
-      timerBar.classList.add('hidden');
-    }
-
     // Live Metabolic Schedule Conflict Banner on Home Tab (if saved schedule has issues)
     var homeSchedBar = document.getElementById('homeScheduleAlertBar');
     var homeSchedIcon = document.getElementById('homeScheduleAlertIcon');
@@ -1052,25 +1014,6 @@
         homeSchedBar.classList.add('hidden');
       }
     }
-
-    // KPIs + Infographic Mini Progress Bars
-    var kPills = document.getElementById('kpiPillsVal');
-    var kMeals = document.getElementById('kpiMealsVal');
-    var kWater = document.getElementById('kpiWaterVal');
-    var kStreak = document.getElementById('kpiStreakVal');
-    var wGoal = state.waterGoal || 10;
-    var wNow = dObj.waterCount || 0;
-    if (kPills) kPills.textContent = pillsDone + '/' + supplementsData.length;
-    if (kMeals) kMeals.textContent = mealsDone + '/6';
-    if (kWater) kWater.textContent = wNow + '/' + wGoal;
-    if (kStreak) kStreak.textContent = streak + (streak === 1 ? ' יום' : ' ימים');
-
-    var kPillsBar = document.getElementById('kpiPillsBar');
-    var kMealsBar = document.getElementById('kpiMealsBar');
-    var kWaterBar = document.getElementById('kpiWaterBar');
-    if (kPillsBar) kPillsBar.style.width = Math.round((pillsDone / Math.max(1, supplementsData.length)) * 100) + '%';
-    if (kMealsBar) kMealsBar.style.width = Math.round((mealsDone / 6) * 100) + '%';
-    if (kWaterBar) kWaterBar.style.width = Math.min(100, Math.round((wNow / wGoal) * 100)) + '%';
 
     // Hero Primary Action Button
     var markBtn = document.getElementById('heroMarkCurrentMealBtn');
@@ -1330,6 +1273,7 @@
         renderDayAndWaterRow();
       };
     });
+    renderBoard();
 
     var tipBox = document.getElementById('moodSmartTipBox');
     var tipText = document.getElementById('moodSmartTipText');
@@ -1403,7 +1347,112 @@
     };
   }
 
+  function countPillsDone(dObj) {
+    return supplementsData.filter(function (x) { return !!dObj.checkedSupplements[x.id]; }).length;
+  }
+
+  function togglePill(id) {
+    var dObj = state.days[state.selectedDayIndex] || createEmptyDay();
+    var prev = countPillsDone(dObj);
+    var nextVal = !dObj.checkedSupplements[id];
+    setSupplementChecked(dObj, id, nextVal);
+    syncDayCompletionToRealCalendar(state.selectedDayIndex);
+    var nextCnt = countPillsDone(dObj);
+    saveState();
+    renderAll();
+    checkCelebrationTrigger(prev, nextCnt);
+    if (nextVal && nextCnt < 6) {
+      showToast(id === 'supp_iron' ? 'ברזל סומן ✓ הופעל טיימר שעתיים מקפה/חלב ⏳' : 'כל הכבוד ליאורי! הכדור סומן ✓');
+    }
+  }
+
+  function toggleB12Half(half) {
+    var dObj = state.days[state.selectedDayIndex] || createEmptyDay();
+    var prev = countPillsDone(dObj);
+    var halves = Object.assign({ morning: false, noon: false }, dObj.b12Halves);
+    halves[half] = !halves[half];
+    // Goes through setSupplementChecked so the stock is counted; it resets the halves, so they are written after.
+    setSupplementChecked(dObj, 'supp_b12', halves.morning && halves.noon);
+    dObj.b12Halves = halves;
+    syncDayCompletionToRealCalendar(state.selectedDayIndex);
+    saveState();
+    renderAll();
+    checkCelebrationTrigger(prev, countPillsDone(dObj));
+  }
+
+  /* Home board (js/board.js): collects today's real data and wires taps to the same actions the lists use. */
+  function ironWindow(dObj) {
+    var taken = dObj.checkedSupplements['supp_iron'] && dObj.ironTakenAtMs;
+    if (!taken) return { state: 'idle', progress: 0 };
+    var total = 120 * 60000, elapsed = Date.now() - dObj.ironTakenAtMs, end = new Date(dObj.ironTakenAtMs + total);
+    var unlock = String(end.getHours()).padStart(2, '0') + ':' + String(end.getMinutes()).padStart(2, '0');
+    if (elapsed >= total) return { state: 'ok', progress: 1, unlock: unlock };
+    return { state: 'wait', progress: elapsed / total, remMin: Math.ceil((total - elapsed) / 60000), unlock: unlock };
+  }
+
+  function renderBoard() {
+    var root = document.getElementById('homeBoard');
+    if (!root || !window.LTBoard) return;
+    var il = getIsraelTimeInfo();
+    var dObj = state.days[state.selectedDayIndex] || createEmptyDay();
+    var today = state.days[il.dayIndex] || createEmptyDay();
+    var missed = getMissedItemsForSelectedDay().missedSupps.map(function (s) { return s.id; });
+    var sched = state.customSchedule || DEFAULT_CUSTOM_SCHEDULE;
+    var shortName = function (s) { return s.shortName.split(' (')[0].replace(/^ויטמין /, '').split(' ').slice(0, s.id === 'supp_d3' ? 3 : 1).join(' '); };
+    var streak = calculateStreak();
+    var data = {
+      isToday: state.selectedDayIndex === il.dayIndex,
+      dayLabel: 'יום ' + weekDayFullNames[state.selectedDayIndex],
+      pills: supplementsData.map(function (s) {
+        return {
+          id: s.id, name: shortName(s), time: s.dueTimeStr, done: !!dObj.checkedSupplements[s.id], missed: missed.indexOf(s.id) !== -1,
+          half: s.isB12Split ? Object.assign({ morning: false, noon: false }, dObj.b12Halves) : null
+        };
+      }),
+      water: dObj.waterCount || 0,
+      waterGoal: state.waterGoal || 10,
+      nowMin: il.totalMinutes,
+      wake: parseTimeToMinutes(sched.wakeTime, 420),
+      sleep: parseTimeToMinutes(sched.sleepTime, 1380),
+      next: getActiveStationByTime(il.totalMinutes).nextStation.time,
+      stations: stationsTemplate.map(function (st) { return { min: parseTimeToMinutes(st.time, 420), done: !!today.checkedSupplements[st.suppId] }; }),
+      iron: ironWindow(today),
+      week: {
+        days: weekDayShortNames.map(function (n, i) { return { letter: n.charAt(0), today: i === il.dayIndex, future: i > il.dayIndex }; }),
+        rows: supplementsData.map(function (s) {
+          return { name: shortName(s), cells: weekDayShortNames.map(function (n, i) { return !!(state.days[i] && state.days[i].checkedSupplements[s.id]); }) };
+        })
+      },
+      // TSH has a healthy range, not a "higher is better" target, so it is not drawn as progress here.
+      labs: getEnrichedLabMetrics().filter(function (m) { return m.key !== 'tsh'; }).map(function (m) {
+        return { name: m.short, val: m.current, pct: Math.min(100, Math.round((m.current / m.optimal) * 100)) };
+      }),
+      mood: dObj.mood,
+      streak: streak,
+      best: Math.max(state.bestStreak || 0, streak)
+    };
+    window.LTBoard.render(root, data, {
+      pill: togglePill,
+      half: toggleB12Half,
+      water: function (n) {
+        dObj.waterCount = Math.max(0, Math.min(20, (dObj.waterCount || 0) + n));
+        playChime('tap');
+        saveState();
+        renderAll();
+      },
+      schedule: function () { document.getElementById('heroQuickScheduleBtn').click(); },
+      labs: function () { switchTab('settings'); },
+      mood: function (m) {
+        dObj.mood = dObj.mood === m ? null : m;
+        playChime('tap');
+        saveState();
+        renderAll();
+      }
+    });
+  }
+
   function renderPillTray() {
+    renderBoard();
     var container = document.getElementById('pillTrayGrid');
     if (!container) return;
     var dObj = state.days[state.selectedDayIndex] || createEmptyDay();
@@ -1440,7 +1489,7 @@
       var card = document.createElement('div');
       var stateCls = isDone ? ' is-done' : (partialB12 ? ' is-partial' : (isMissed ? ' is-missed' : ''));
       card.className = 'pill-row' + stateCls;
-      var pillAccent = state.darkTheme ? (s.darkAccentHex || '#A78BFA') : s.accentHex;
+      var pillAccent = (s.darkAccentHex || '#A78BFA');
       card.style.setProperty('--pill-accent', pillAccent);
       var pillName = s.shortName.split(' (')[0];
 
@@ -1478,36 +1527,10 @@
     });
 
     container.querySelectorAll('[data-pill-toggle]').forEach(function (btn) {
-      btn.onclick = function () {
-        var id = btn.getAttribute('data-pill-toggle');
-        var prev = supplementsData.filter(function (x) { return !!dObj.checkedSupplements[x.id]; }).length;
-        var nextVal = !dObj.checkedSupplements[id];
-        setSupplementChecked(dObj, id, nextVal);
-        syncDayCompletionToRealCalendar(state.selectedDayIndex);
-        var nextCnt = supplementsData.filter(function (x) { return !!dObj.checkedSupplements[x.id]; }).length;
-        saveState();
-        renderAll();
-        checkCelebrationTrigger(prev, nextCnt);
-        if (nextVal && nextCnt < 6) {
-          showToast(id === 'supp_iron' ? 'ברזל סומן ✓ הופעל טיימר שעתיים מקפה/חלב ⏳' : 'כל הכבוד ליאורי! הכדור סומן ✓');
-        }
-      };
+      btn.onclick = function () { togglePill(btn.getAttribute('data-pill-toggle')); };
     });
-
     container.querySelectorAll('[data-b12-half]').forEach(function (btn) {
-      btn.onclick = function () {
-        var half = btn.getAttribute('data-b12-half');
-        if (!dObj.b12Halves) dObj.b12Halves = { morning: false, noon: false };
-        var prev = supplementsData.filter(function (x) { return !!dObj.checkedSupplements[x.id]; }).length;
-        dObj.b12Halves[half] = !dObj.b12Halves[half];
-        var both = !!(dObj.b12Halves.morning && dObj.b12Halves.noon);
-        dObj.checkedSupplements['supp_b12'] = both;
-        syncDayCompletionToRealCalendar(state.selectedDayIndex);
-        var nextCnt = supplementsData.filter(function (x) { return !!dObj.checkedSupplements[x.id]; }).length;
-        saveState();
-        renderAll();
-        checkCelebrationTrigger(prev, nextCnt);
-      };
+      btn.onclick = function () { toggleB12Half(btn.getAttribute('data-b12-half')); };
     });
   }
 
@@ -1649,7 +1672,7 @@
         var el = document.createElement('div');
         el.className = 'tray-elevated p-4 sm:p-5 space-y-3 border ' + (taken ? 'border-[var(--border-accent)]' : 'border-[var(--border-subtle)]');
         el.style.borderRightWidth = '4px';
-        el.style.borderRightColor = state.darkTheme ? (s.darkAccentHex || '#A78BFA') : s.accentHex;
+        el.style.borderRightColor = (s.darkAccentHex || '#A78BFA');
         el.innerHTML =
           '<div class="flex items-center justify-between gap-2">' +
             '<div class="flex items-center gap-3 min-w-0">' +
@@ -2340,7 +2363,7 @@
   function getEnrichedLabMetrics() {
     return defaultLabMetrics.map(function (m) {
       var cur = state.labCurrentValues[m.key] !== undefined ? state.labCurrentValues[m.key] : 0;
-      var activeColor = state.darkTheme ? (m.darkColor || m.color) : m.color;
+      var activeColor = m.darkColor || m.color;
       return Object.assign({}, m, { current: cur, color: activeColor });
     });
   }
@@ -2510,7 +2533,7 @@
     if (trajSvg) {
       var pathD = pts.map(function (p, i) { return (i === 0 ? 'M ' : 'L ') + p.x + ' ' + mapY(p.val); }).join(' ');
       var areaD = pathD + ' L 505 190 L 65 190 Z';
-      var targetColor = state.darkTheme ? '#C4B5FD' : '#5B21B6';
+      var targetColor = '#E4DCFF';
 
       var dotsSvg = pts.map(function (p) {
         var py = mapY(p.val);
@@ -2540,7 +2563,7 @@
       trajRow.innerHTML = pts.map(function (p, idx) {
         return '<div class="tray-elevated p-2.5 text-center">' +
           '<div class="text-[10px] font-bold text-[var(--text-muted)]">' + p.label + '</div>' +
-          '<div class="text-sm font-black mt-0.5 tabular-nums" style="color:' + (idx === 3 ? (state.darkTheme ? '#C4B5FD' : '#5B21B6') : selected.color) + '">' + p.val + ' ' + selected.unit + '</div>' +
+          '<div class="text-sm font-black mt-0.5 tabular-nums" style="color:' + (idx === 3 ? ('#E4DCFF') : selected.color) + '">' + p.val + ' ' + selected.unit + '</div>' +
         '</div>';
       }).join('');
     }
@@ -2585,7 +2608,7 @@
         var low = qty <= 10;
         var circ = 2 * Math.PI * 22;
         var dash = (pct / 100) * circ;
-        var ringColor = low ? '#F59E0B' : (state.darkTheme ? (s.darkAccentHex || '#A78BFA') : s.accentHex);
+        var ringColor = low ? '#F59E0B' : ((s.darkAccentHex || '#A78BFA'));
 
         var card = document.createElement('div');
         card.className = 'tray-elevated p-3.5 space-y-3 border ' + (low ? 'border-[var(--warn-border)] bg-[var(--warn-bg)]' : 'border-transparent');
@@ -4530,9 +4553,11 @@
 
   function applyThemeAndSoundIcons() {
     if (!state.themeMode && systemDarkQuery) state.darkTheme = systemDarkQuery.matches;
-    document.body.classList.toggle('dark-theme', !!state.darkTheme);
+    // Both scenes put light ink on a violet surface, so they share the dark rules; day-scene brightens them.
+    document.body.classList.add('dark-theme');
+    document.body.classList.toggle('day-scene', !state.darkTheme);
     var metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', state.darkTheme ? '#120E1E' : '#F6F4FA');
+    if (metaTheme) metaTheme.setAttribute('content', state.darkTheme ? '#0D0630' : '#4A24D6');
     var thBtn = document.getElementById('themeToggleBtn');
     var snBtn = document.getElementById('soundToggleBtn');
     if (thBtn) {
@@ -6414,17 +6439,6 @@ var BIOMARKERS = [
       missedAi.onclick = function () {
         switchTab('assistant');
         sendChatMessage('פספסנו היום חלק מהכדורים או הארוחות — ד״ר, מה הכי נכון לעשות עכשיו?');
-      };
-    }
-
-    var kpiW = document.getElementById('kpiWaterQuickBtn');
-    if (kpiW) {
-      kpiW.onclick = function () {
-        var d = state.days[state.selectedDayIndex] || createEmptyDay();
-        d.waterCount = Math.min(20, (d.waterCount || 0) + 1);
-        playChime('tap');
-        saveState();
-        renderAll();
       };
     }
 

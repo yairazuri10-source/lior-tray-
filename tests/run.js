@@ -14,7 +14,7 @@ function check(name, ok, extra) {
 
 async function openPage(browser, base, opts) {
   opts = opts || {};
-  const device = opts.desktop ? { viewport: { width: 1280, height: 850 } } : devices['iPhone 13'];
+  const device = opts.desktop ? { viewport: { width: 1280, height: 850 } } : devices[opts.device || 'iPhone 13'];
   const ctx = await browser.newContext(Object.assign({}, device, { colorScheme: opts.theme || 'light', serviceWorkers: opts.sw ? 'allow' : 'block' }));
   await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
   const page = await ctx.newPage();
@@ -39,25 +39,26 @@ async function main() {
   const base = 'http://localhost:' + server.address().port;
   const browser = await chromium.launch();
 
+  // Every check has its own browser context, so a few run side by side.
+  const jobs = [];
+
   // 1. Every tab renders without errors (phone + desktop, light + dark)
-  for (const theme of ['light', 'dark']) {
-    for (const desktop of [false, true]) {
-      const allErrors = [];
-      for (const tab of TABS) {
-        const { ctx, page, errors } = await openPage(browser, base, { theme, desktop });
-        await page.goto(base + '/#' + tab);
-        await page.waitForTimeout(500);
-        const visible = await page.evaluate((t) => !document.getElementById('tab-' + t).classList.contains('hidden'), tab);
-        if (!visible) allErrors.push('tab not visible: ' + tab);
-        allErrors.push.apply(allErrors, errors);
-        await ctx.close();
-      }
-      check('all tabs render (' + theme + ', ' + (desktop ? 'desktop' : 'phone') + ')', allErrors.length === 0, allErrors);
+  [['light', false], ['light', true], ['dark', false], ['dark', true]].forEach(([theme, desktop]) => jobs.push(async () => {
+    const allErrors = [];
+    for (const tab of TABS) {
+      const { ctx, page, errors } = await openPage(browser, base, { theme, desktop });
+      await page.goto(base + '/#' + tab);
+      await page.waitForTimeout(500);
+      const visible = await page.evaluate((t) => !document.getElementById('tab-' + t).classList.contains('hidden'), tab);
+      if (!visible) allErrors.push('tab not visible: ' + tab);
+      allErrors.push.apply(allErrors, errors);
+      await ctx.close();
     }
-  }
+    check('all tabs render (' + theme + ', ' + (desktop ? 'desktop' : 'phone') + ')', allErrors.length === 0, allErrors);
+  }));
 
   // 2. Marking a pill updates inventory, un-marking restores it
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, { seed: { pillInventory: { supp_d3: 55 } } });
     await page.goto(base + '/');
     await page.waitForTimeout(600);
@@ -71,10 +72,10 @@ async function main() {
     const restored = await inv();
     check('pill check consumes and restores inventory', after === before - 1 && restored === before && !errors.length, { before, after, restored, errors });
     await ctx.close();
-  }
+  });
 
   // 3. Dangerous text in the shopping list never runs
-  {
+  jobs.push(async () => {
     const { ctx, page } = await openPage(browser, base, {
       seed: { activeTab: 'recipes', recipesSubTab: 'shopping', shoppingList: [{ id: 'x', name: '<img src=x onerror="window.pwned()">חלב', cat: 'אחר', qty: 1, checked: false }] },
     });
@@ -85,10 +86,10 @@ async function main() {
     const st = await readState(page);
     check('XSS in shopping list is neutralised', !fired && !/[<>]/.test(st.shoppingList[0].name), { fired, name: st.shoppingList[0].name });
     await ctx.close();
-  }
+  });
 
   // 4. A stale day is archived to history and today starts empty
-  {
+  jobs.push(async () => {
     const old = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
     const { ctx, page } = await openPage(browser, base, {
       seed: () => {
@@ -104,10 +105,10 @@ async function main() {
     const today = new Date().getDay();
     check('day rollover archives to history', st.history && st.history[old] && st.history[old].pills === 1 && Object.keys(st.days[today].checkedSupplements).length === 0, { history: st.history, today: st.days[today] });
     await ctx.close();
-  }
+  });
 
   // 5. A saved recipe search can no longer hide recipes; search, reset and random all behave
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, { seed: { activeTab: 'recipes', recipesSubTab: 'recipes', recipeSearch: 'פילה סלמון צרוב, בטטה ואבוקדו' } });
     await page.goto(base + '/#recipes');
     await page.waitForTimeout(800);
@@ -125,10 +126,10 @@ async function main() {
     const afterRandom = await n();
     check('recipes: all shown, filter visible and resettable', total === 14 && filtered >= 1 && filtered < 14 && resetVisible && afterReset === 14 && afterRandom === 14 && !errors.length, { total, filtered, resetVisible, afterReset, afterRandom, errors });
     await ctx.close();
-  }
+  });
 
   // 6. No access-code prompt ever; the server accepts the app's own same-origin calls only
-  {
+  jobs.push(async () => {
     let prompts = 0, apiCalls = 0, keyHeaders = 0;
     const { ctx, page } = await openPage(browser, base, { onDialog: (d) => { prompts++; d.dismiss(); } });
     await ctx.route('**/api/**', (r) => { apiCalls++; if (r.request().headers()['x-lior-key']) keyHeaders++; return r.fulfill({ status: 401, contentType: 'application/json', body: '{"ok":false}' }); });
@@ -144,10 +145,10 @@ async function main() {
       !ok({ 'sec-fetch-site': 'cross-site', origin: 'https://evil.example' }) && !ok({ 'sec-fetch-site': 'same-origin', origin: 'https://evil.example' }) && !ok({}) && ok({ 'x-lior-key': 'Lior-Test' });
     check('no access-code prompt; server trusts only the app itself or the code', prompts === 0 && apiCalls > 0 && keyHeaders === 0 && server, { prompts, apiCalls, keyHeaders, server });
     await ctx.close();
-  }
+  });
 
   // 6b. Header on phones shows all five actions inside the screen
-  for (const dev of ['iPhone SE', 'iPhone 13']) {
+  for (const dev of ['iPhone SE', 'iPhone 13']) jobs.push(async () => {
     const ctx = await browser.newContext(Object.assign({}, devices[dev], { serviceWorkers: 'block' }));
     await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
     const page = await ctx.newPage();
@@ -162,10 +163,10 @@ async function main() {
     });
     check('header shows all 5 actions on ' + dev, r.allVisible && !r.overlap && !r.hscroll, r);
     await ctx.close();
-  }
+  });
 
   // 7. First-run onboarding saves wake/sleep once
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, { onboarded: false });
     await page.goto(base + '/');
     await page.waitForTimeout(1200);
@@ -179,10 +180,10 @@ async function main() {
     const again = await page.isVisible('#onboardOverlay');
     check('onboarding: shown once, saves wake/sleep', shown && st.customSchedule && st.customSchedule.wakeTime === '06:30' && !again && !errors.length, { shown, schedule: st.customSchedule, again, errors });
     await ctx.close();
-  }
+  });
 
   // 8. Doctor report builds and is what prints
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, {});
     await page.goto(base + '/#protocol');
     await page.waitForTimeout(700);
@@ -196,10 +197,10 @@ async function main() {
     });
     check('doctor report prints alone', r.display === 'block' && r.text.indexOf('סיכום פרוטוקול') !== -1 && r.visibleOthers === 0 && !errors.length, { r: { display: r.display, visibleOthers: r.visibleOthers }, errors });
     await ctx.close();
-  }
+  });
 
   // 9. Notification deep links
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, {});
     await page.goto(base + '/?take=supp_zinc#today');
     await page.waitForTimeout(1000);
@@ -208,10 +209,10 @@ async function main() {
     const cleaned = await page.evaluate(() => location.search === '');
     check('deep link ?take marks the pill and cleans the URL', marked && cleaned && !errors.length, { marked, cleaned, errors });
     await ctx.close();
-  }
+  });
 
   // 10. Bottom nav, Back button and drawer
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, {});
     await page.goto(base + '/');
     await page.waitForTimeout(700);
@@ -227,10 +228,10 @@ async function main() {
     const drawer = await page.evaluate(() => document.getElementById('sideNavDrawer').classList.contains('open'));
     check('navigation: Back works and drawer opens', r.hash === '#recipes' && r.recipes && r.current === 'recipes' && drawer && !errors.length, { r, drawer, errors });
     await ctx.close();
-  }
+  });
 
   // 11. Works offline after first load (service worker)
-  {
+  jobs.push(async () => {
     const { ctx, page } = await openPage(browser, base, { sw: true });
     await page.goto(base + '/');
     await page.waitForTimeout(600);
@@ -243,10 +244,10 @@ async function main() {
     const ok = await page.evaluate(() => !!document.getElementById('bottomNav') && document.title.indexOf('LIOR TRAY') !== -1);
     check('app loads offline', ok, {});
     await ctx.close();
-  }
+  });
 
   // 12. Every button and link has an accessible name (all tabs, phone)
-  {
+  jobs.push(async () => {
     const missing = [];
     for (const tab of TABS) {
       const { ctx, page } = await openPage(browser, base, {});
@@ -260,10 +261,10 @@ async function main() {
       await ctx.close();
     }
     check('controls have accessible names', missing.length === 0, missing.slice(0, 12));
-  }
+  });
 
   // 12b. Primary action buttons use SVG icons, not emoji
-  {
+  jobs.push(async () => {
     const { ctx, page } = await openPage(browser, base, {});
     await page.goto(base + '/');
     await page.waitForTimeout(700);
@@ -282,10 +283,10 @@ async function main() {
     }).filter(Boolean), ids);
     check('action buttons use SVG icons, no emoji', bad.length === 0, bad.slice(0, 10));
     await ctx.close();
-  }
+  });
 
   // 12c. No control is cut off by the screen edge on a phone
-  {
+  jobs.push(async () => {
     const { ctx, page } = await openPage(browser, base, {});
     const off = [];
     for (const tab of TABS) {
@@ -300,10 +301,10 @@ async function main() {
     }
     check('no control is cut off on a phone', off.length === 0, off.slice(0, 10));
     await ctx.close();
-  }
+  });
 
   // 13. Overlays keep focus inside and give it back on close
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, {});
     await page.goto(base + '/');
     await page.waitForTimeout(700);
@@ -318,10 +319,10 @@ async function main() {
     const back = await page.evaluate(() => document.activeElement && document.activeElement.id);
     check('drawer traps focus and restores it on close', allInside && back === 'bnavMoreBtn' && !errors.length, { allInside, back, errors });
     await ctx.close();
-  }
+  });
 
   // 14. Weekly summary reflects history
-  {
+  jobs.push(async () => {
     const ids = ['supp_iron', 'supp_b12'];
     const { ctx, page, errors } = await openPage(browser, base, {
       seed: () => {
@@ -341,10 +342,10 @@ async function main() {
     const txt = await page.evaluate(() => document.getElementById('weeklySummaryCard').innerText);
     check('weekly summary shows percent and most-forgotten supplement', /%/.test(txt) && txt.indexOf('הכי נשכח') !== -1 && txt.indexOf('undefined') === -1 && !errors.length, { txt, errors });
     await ctx.close();
-  }
+  });
 
   // 15. Doctor report can be shared as WhatsApp-friendly text
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, {});
     await page.addInitScript(() => { window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }; });
     await page.goto(base + '/#protocol');
@@ -354,10 +355,10 @@ async function main() {
     const shared = await page.evaluate(() => window.__shared);
     check('doctor report share sends readable text', shared && shared.text.indexOf('סיכום פרוטוקול') !== -1 && shared.text.indexOf('<') === -1 && shared.text.split('\n').length > 8 && !errors.length, { shared, errors });
     await ctx.close();
-  }
+  });
 
   // 16. Lab values are saved with dates and drawn as a history chart
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, { seed: { selectedLabMetric: 'ferritin', labHistory: { ferritin: [{ d: '2026-10-01', v: 15 }] } } });
     await page.goto(base + '/#settings');
     await page.waitForTimeout(800);
@@ -369,10 +370,10 @@ async function main() {
     const text = await page.evaluate(() => document.getElementById('labHistoryBox').innerText);
     check('lab history records dated points and draws a chart', st.labHistory.ferritin.length === 2 && st.labHistory.ferritin[1].v === 28 && hasSvg && /עלייה/.test(text) && !errors.length, { h: st.labHistory, hasSvg, text, errors });
     await ctx.close();
-  }
+  });
 
   // 17. Text from outside cannot turn into markup via entities or quotes
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, {
       seed: { activeTab: 'recipes', recipesSubTab: 'shopping', shoppingList: [{ id: 'y', name: "&lt;img src=x onerror=window.pwned2()&gt;' onfocus='x", cat: 'אחר', qty: 1, checked: false }] },
     });
@@ -383,10 +384,10 @@ async function main() {
     const imgs = await page.evaluate(() => document.querySelectorAll('#tab-recipes img[src="x"]').length);
     check('entities and quotes stay plain text', !fired && imgs === 0 && !errors.length, { fired, imgs, errors });
     await ctx.close();
-  }
+  });
 
   // 18. A sync conflict merges both devices' changes instead of dropping the local ones
-  {
+  jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, { seed: { pillInventory: { supp_d3: 55 } } });
     const posts = [];
     let n = 0;
@@ -416,7 +417,69 @@ async function main() {
     const lastDay = JSON.parse(last.payload.mainStateRaw).days[new Date().getDay()];
     check('sync conflict keeps both devices\' changes', posts.length >= 2 && day.checkedSupplements.supp_iron && day.checkedSupplements.supp_b12 && lastDay.checkedSupplements.supp_iron && lastDay.checkedSupplements.supp_b12 && !errors.length, { posts: posts.length, day: day.checkedSupplements, lastDay: lastDay.checkedSupplements, errors });
     await ctx.close();
-  }
+  });
+
+  // 19. The home board: pills and stock, B12 halves, water, mood
+  jobs.push(async () => {
+    const { ctx, page, errors } = await openPage(browser, base, { seed: { pillInventory: { supp_iron: 45, supp_b12: 52 } } });
+    await page.goto(base + '/');
+    await page.waitForTimeout(700);
+    const day = async () => { const st = await readState(page); return { d: st.days[new Date().getDay()], inv: st.pillInventory }; };
+    const tap = async (sel) => { await page.click(sel); await page.waitForTimeout(150); return day(); };
+    const on = await tap('[data-pill="supp_iron"]');
+    const off = await tap('[data-pill="supp_iron"]');
+    check('board pill updates stock and can be undone', on.d.checkedSupplements.supp_iron && on.inv.supp_iron === 44 && !off.d.checkedSupplements.supp_iron && off.inv.supp_iron === 45, { on: on.inv, off: off.inv });
+    const h1 = await tap('[data-half="morning"]');
+    const h2 = await tap('[data-half="noon"]');
+    const h3 = await tap('[data-half="noon"]');
+    check('B12 counts as taken and uses stock only after both halves', !h1.d.checkedSupplements.supp_b12 && h1.inv.supp_b12 === 52 && h2.d.checkedSupplements.supp_b12 && h2.inv.supp_b12 === 51 && !h3.d.checkedSupplements.supp_b12 && h3.inv.supp_b12 === 52, { h1: h1.inv, h2: h2.inv, h3: h3.inv });
+    const w1 = await tap('#boardWaterBtn');
+    const w0 = await tap('#boardWaterMinus');
+    check('water tile adds exactly one glass and removes it', w1.d.waterCount === 1 && w0.d.waterCount === 0, [w1.d.waterCount, w0.d.waterCount]);
+    await tap('[data-board-mood="tired"]');
+    const pressed = await page.getAttribute('[data-board-mood="tired"]', 'aria-pressed');
+    check('board mood is saved and shown', (await day()).d.mood === 'tired' && pressed === 'true' && !errors.length, { pressed, errors });
+    await ctx.close();
+  });
+
+  // 20. Nothing on the board is cut off or hard to read, on small and regular phones, day and night
+  jobs.push(async () => {
+    const bad = [];
+    await Promise.all([['iPhone SE', 'light'], ['iPhone SE', 'dark'], ['iPhone 13', 'light'], ['iPhone 13', 'dark']].map(async ([name, theme]) => {
+      const { ctx, page } = await openPage(browser, base, { theme, device: name });
+      await page.goto(base + '/');
+      await page.waitForTimeout(800);
+      const r = await page.evaluate(() => {
+        const out = [];
+        const nums = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+        const lum = (c) => { const f = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+        const tiles = document.querySelectorAll('#homeBoard .bd-tile');
+        if (tiles.length < 7) out.push('tiles: ' + tiles.length);
+        if (document.documentElement.scrollWidth > innerWidth) out.push('page scrolls sideways');
+        tiles.forEach((t) => {
+          const box = t.getBoundingClientRect();
+          // solid stops of the tile fill (translucent glows are skipped)
+          const stops = (getComputedStyle(t).backgroundImage.match(/rgb\([^)]+\)/g) || []).map(nums);
+          if (box.left < 0 || box.right > innerWidth + 0.5) out.push(t.className + ' off screen');
+          t.querySelectorAll('h3, b, small, th, .bd-note, .bd-cell-name, .bd-cell-meta').forEach((e) => {
+            if (!e.textContent.trim() || !e.getClientRects().length) return;
+            const range = document.createRange(); range.selectNodeContents(e);
+            const q = range.getBoundingClientRect();
+            if (q.left < box.left - 0.5 || q.right > box.right + 0.5 || q.bottom > box.bottom + 0.5) out.push('cut: ' + e.textContent.trim());
+            const ink = lum(nums(getComputedStyle(e).color));
+            stops.forEach((s) => { const b = lum(s); const c = (Math.max(ink, b) + 0.05) / (Math.min(ink, b) + 0.05); if (c < 4.5) out.push('contrast ' + c.toFixed(1) + ': ' + e.textContent.trim()); });
+          });
+        });
+        return out;
+      });
+      r.forEach((x) => bad.push(name + ' ' + theme + ' ' + x));
+      await ctx.close();
+    }));
+    check('board tiles fit and are readable on phones, day and night', bad.length === 0, bad.slice(0, 12));
+  });
+
+  const next = async () => { while (jobs.length) await jobs.shift()(); };
+  await Promise.all([next(), next(), next(), next()]);
 
   await browser.close();
   server.close();

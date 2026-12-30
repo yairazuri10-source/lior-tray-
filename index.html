@@ -7,14 +7,14 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="LIOR TRAY" />
-  <meta name="theme-color" content="#F6F4FA" />
+  <meta name="theme-color" content="#4A24D6" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <title>LIOR TRAY — המרחב היומי והפרוטוקול של ליאור</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Rubik:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@200;300;400;500;600;700;800;900&family=Rubik:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
   <script>
     /* LIOR TRAY Mobile-Ready — Bulletproof Storage Shim (iOS Safari / Private Mode / WebView Safe) */
     (function () {
@@ -74,6 +74,7 @@
     })();
   </script>
   <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/board.css" />
   <!-- OneSignal Web Push Notifications (Non-Blocking, Safe Offline) -->
   <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
   <script>
@@ -96,7 +97,7 @@
     });
   </script>
 </head>
-<body>
+<body class="dark-theme day-scene">
   <!-- Confetti Layer -->
   <canvas id="confettiCanvas"></canvas>
 
@@ -434,16 +435,6 @@
           <button id="sugarGapSnackBtn" type="button" class="tray-card px-3 py-1.5 rounded-xl text-xs font-black brand-text shrink-0"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8c-3-2-8-1-8 4 0 5 4 9.5 8 8.5 4 1 8-3.5 8-8.5 0-5-5-6-8-4z"/><path d="M12 8c0-2 1-3.5 3-4.5"/></svg><span>רעיון לנשנוש</span></button>
         </div>
 
-        <!-- Live 2-Hour Iron -> Coffee/Soy/Dairy Safety Timer -->
-        <div id="ironSafetyTimerBar" class="hidden status-warn-box px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
-            <span id="ironTimerIcon" class="text-lg">⏳</span>
-            <span id="ironTimerText">מחשב טיימר הפרדה מקפה וחלב...</span>
-          </div>
-          <span id="ironTimerBadge" class="text-xs font-black px-3 py-1 rounded-full bg-white/85 text-[#451A03] tabular-nums">--:--</span>
-          <div class="w-full h-1.5 rounded-full bg-black/15 overflow-hidden"><div id="coffeeTimerProgressFill" class="h-full rounded-full bg-white transition-all duration-500" style="width:0%"></div></div>
-        </div>
-
         <!-- Live Metabolic Schedule Conflict Notice (Shows automatically if custom hours have conflicts) -->
         <div id="homeScheduleAlertBar" class="hidden px-4 py-3 rounded-xl flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold min-w-0">
@@ -451,51 +442,6 @@
             <span id="homeScheduleAlertText" class="leading-snug"></span>
           </div>
           <button id="homeScheduleFixBtn" type="button" class="tray-card px-3 py-1.5 rounded-xl text-xs font-black brand-text shrink-0 hover:brightness-95 transition"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>תיקון שעות</span></button>
-        </div>
-      </div>
-
-      <!-- 2. FOUR UNIFIED METRIC CARDS -->
-      <div class="kpi-strip" role="group" aria-label="סיכום היום">
-        <div class="kpi-cell">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-[var(--text-muted)]">כדורים</span>
-            <div class="kpi-svg-badge kpi-badge-violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></div>
-          </div>
-          <div id="kpiPillsVal" class="text-2xl font-black brand-text tabular-nums leading-none">0/6</div>
-          <div class="w-full h-1.5 rounded-full progress-track overflow-hidden">
-            <div id="kpiPillsBar" class="h-full rounded-full bg-[var(--ring-primary)] transition-all duration-300" style="width: 0%"></div>
-          </div>
-        </div>
-
-        <div class="kpi-cell">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-[var(--text-muted)]">ארוחות</span>
-            <div class="kpi-svg-badge kpi-badge-indigo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg></div>
-          </div>
-          <div id="kpiMealsVal" class="text-2xl font-black brand-text tabular-nums leading-none">0/6</div>
-          <div class="w-full h-1.5 rounded-full progress-track overflow-hidden">
-            <div id="kpiMealsBar" class="h-full rounded-full bg-[var(--ring-secondary)] transition-all duration-300" style="width: 0%"></div>
-          </div>
-        </div>
-
-        <button id="kpiWaterQuickBtn" type="button" class="kpi-cell kpi-cell-btn" aria-label="הוספת כוס מים">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-[var(--text-muted)]">מים +</span>
-            <div class="kpi-svg-badge kpi-badge-sky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7l5.7 6.5a8 8 0 1 1-11.4 0L12 2.7z"/></svg></div>
-          </div>
-          <div id="kpiWaterVal" class="text-2xl font-black brand-text tabular-nums leading-none">0/10</div>
-          <div class="w-full h-1.5 rounded-full progress-track overflow-hidden">
-            <div id="kpiWaterBar" class="h-full rounded-full bg-[var(--brand-mid)] transition-all duration-300" style="width: 0%"></div>
-          </div>
-        </button>
-
-        <div class="kpi-cell">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-[var(--text-muted)]">רצף</span>
-            <div class="kpi-svg-badge kpi-badge-amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c4.2 0 7-2.9 7-7 0-3.2-2-5.9-3.6-7.6-.4-.4-1.1-.1-1.1.5 0 1.4-.6 2.5-1.6 3.1-.3.2-.7 0-.7-.4 0-3.1-1.5-6.1-3.8-8.1-.4-.3-1 0-1 .5 0 2.7-1.2 4.6-2.5 6.3C6.1 11.1 5 12.9 5 15c0 4.1 2.8 7 7 7z"/></svg></div>
-          </div>
-          <div id="kpiStreakVal" class="text-2xl font-black brand-text tabular-nums leading-none">0 ימים</div>
-          <div class="kpi-streak-note text-[11px] font-semibold text-[var(--text-muted)]">4+ כדורים ליום</div>
         </div>
       </div>
 
@@ -513,6 +459,15 @@
           <div id="missedQuickList" class="missed-v2-list"></div>
           <button id="missedAskAiBtn" type="button" class="missed-v2-ai"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 3v6a4.5 4.5 0 0 0 9 0V3"/><path d="M9 13.5V16a5 5 0 0 0 10 0v-2"/><circle cx="19" cy="11.5" r="2"/></svg><span>מה לעשות עכשיו? לשאול את הרופא</span></button>
         </div>
+      </div>
+
+      <!-- 4. LIVE BOARD: drawn by js/board.js -->
+      <div id="homeBoard" class="bd-board"></div>
+
+      <!-- Smart Mood Tip (Clean, Full-Width Alert Bar) -->
+      <div id="moodSmartTipBox" class="hidden tray-card status-warn-box p-4 flex items-center justify-between gap-3">
+        <p id="moodSmartTipText" class="text-xs sm:text-sm font-bold leading-relaxed"></p>
+        <button id="moodTipCloseBtn" type="button" class="w-7 h-7 rounded-lg tray-card text-xs font-black opacity-80 hover:opacity-100 shrink-0" aria-label="סגירה"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
 
       <!-- FLAGSHIP IOS SEGMENTED HOME SWITCH (SHORT, CLEAN, ZERO ENDLESS SCROLL) -->
@@ -580,12 +535,6 @@
             <button type="button" data-symptom="sleep_short" class="symptom-tag-btn">שינה קצרה</button>
           </div>
         </div>
-      </div>
-
-      <!-- Smart Mood Tip (Clean, Full-Width Alert Bar) -->
-      <div id="moodSmartTipBox" class="hidden tray-card status-warn-box p-4 flex items-center justify-between gap-3">
-        <p id="moodSmartTipText" class="text-xs sm:text-sm font-bold leading-relaxed"></p>
-        <button id="moodTipCloseBtn" type="button" class="w-7 h-7 rounded-lg tray-card text-xs font-black opacity-80 hover:opacity-100 shrink-0" aria-label="סגירה"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
 
       <!-- 5. SECTION A: THE 6 PILLS TRAY -->
@@ -1674,6 +1623,7 @@
        APPLICATION ENGINE (100% SELF-CONTAINED, CLEAN, ERROR-PROOF)
        ====================================================================== -->
   <script src="js/profile.js"></script>
+  <script src="js/board.js"></script>
   <script src="js/app.js"></script>
   <script src="js/a11y.js"></script>
 </body>
