@@ -34,7 +34,7 @@ async function openPage(browser, base, opts) {
   if (process.env.AT && !opts.ownClock) await page.clock.install({ time: Date.now() });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('dialog', (d) => (opts.onDialog ? opts.onDialog(d) : d.dismiss()));
+  page.on('dialog', (d) => (opts.onDialog ? opts.onDialog(d) : /לסמן בכל זאת/.test(d.message()) ? d.accept() : d.dismiss()));
   if (opts.onboarded !== false) await page.addInitScript(() => { try { localStorage.setItem('lior_tray_onboarded', '1'); } catch (e) {} });
   if (opts.seed) {
     await page.addInitScript((a) => {
@@ -214,6 +214,24 @@ async function main() {
     const merged = await page.evaluate(([o, i]) => { const k = o.days[i].dateKey, cur = JSON.parse(localStorage.getItem('lior_tray_v9_clean_full')); o.editStamps = { [JSON.stringify(['day', k, 'checkedSupplements', 'supp_zinc'])]: cur.trackingResetAt + 1000 }; return window.__mergeStates(o, cur); }, [old(), t]);
     const m = merged.days[t];
     check('tracking restarts clean on every device, settings stay', clean && kept && /\d\d:\d\d/.test(small) && after && m.checkedSupplements.supp_iron && m.checkedSupplements.supp_zinc && !m.checkedMeals.st_iron && !m.waterCount && !merged.bestStreak && !errors.length, { clean, kept, small, after, m, errors });
+    await ctx.close();
+  });
+
+  // 5f. An hour that is still far ahead is marked only after a yes
+  jobs.push(async () => {
+    const asked = [];
+    const { ctx, page, errors } = await openPage(browser, base, { ownClock: true, onDialog: (d) => { asked.push(d.message()); return asked.length === 1 ? d.dismiss() : d.accept(); } });
+    await page.clock.install({ time: new Date('2027-01-05T09:00:00+02:00') });
+    await page.goto(base + '/');
+    await page.waitForTimeout(400);
+    const pills = async () => { const s = await readState(page); return Object.keys(s.days[s.selectedDayIndex].checkedSupplements).filter((k) => s.days[s.selectedDayIndex].checkedSupplements[k]).join(); };
+    await page.click('[data-item=supp_iron]');
+    const a = await pills();
+    await page.click('[data-item=supp_magnesium]');
+    const b = await pills();
+    await page.click('[data-item=supp_magnesium]');
+    const c = await pills();
+    check('a far-ahead hour asks before marking', a === 'supp_iron' && b === a && /supp_magnesium/.test(c) && asked.length === 2 && !errors.length, { a, b, c, asked, errors });
     await ctx.close();
   });
 

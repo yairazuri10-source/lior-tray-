@@ -14,7 +14,7 @@
     '</defs></svg>';
   var ART = { supp_iron: 'iron', supp_probiotic: 'probiotic', supp_d3: 'd3', supp_zinc: 'zinc', supp_magnesium: 'magnesium' };
   // Small pictures get a 160px copy: scaling 384px down to 50 looks soft on ordinary screens.
-  function art(name, cls) { return '<img class="' + cls + '"' + (/hero/.test(cls) ? '' : ' srcset="/img/3d/' + name + '-s.webp 160w, /img/3d/' + name + '-m.webp 256w, /img/3d/' + name + '.webp 512w" sizes="80px"') + ' src="/img/3d/' + name + '.webp" alt="" width="384" height="384" decoding="async">'; }
+  function art(name, cls) { return '<img class="' + cls + '"' + (/hero/.test(cls) ? '' : ' srcset="/img/3d/' + name + '-s.webp 160w, /img/3d/' + name + '-m.webp 256w, /img/3d/' + name + '.webp 512w" sizes="80px"') + ' src="/img/3d/' + name + '.webp" alt="" width="512" height="512" decoding="async">'; }
   var FOOD = { st_iron: 'lemon', st_breakfast: 'egg', st_snack: 'apple', st_lunch: 'bowl', st_dinner: 'toast', st_night: 'tea' };
   function itemArt(it) { return art(it.kind === 'half' ? (it.id === 'noon' ? 'b12b' : 'b12a') : it.kind === 'meal' ? FOOD[it.id] || 'bowl' : ART[it.id] || 'b12', 'bd-pill'); }
   function ring(pct, color) {
@@ -86,7 +86,7 @@
     return '<div class="bd-slope' + (t < .22 && iron.state !== 'ok' ? ' is-top' : '') + '"><svg viewBox="-16 -8 352 112" aria-hidden="true"><path d="' + line + 'V' + H + 'H0z" fill="url(#bdCurve)"/>' +
       '<path d="' + line + '" fill="none" style="stroke:var(--bd-line-sh)" stroke-width="11" stroke-linecap="round" transform="translate(0 5)"/>' +
       '<path d="' + line + '" fill="none" style="stroke:var(--bd-line-2)" stroke-width="10" stroke-linecap="round"/><path d="' + line + '" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" transform="translate(0 -2)"/></svg>' +
-      '<img src="/img/3d/iron.webp" srcset="/img/3d/iron-s.webp 160w, /img/3d/iron-m.webp 256w, /img/3d/iron.webp 512w" sizes="80px" alt="" width="384" height="384" style="left:' + ((+at[0] + 16) / 3.52).toFixed(1) + '%;top:' + ((+at[1] + 8) / 1.12).toFixed(1) + '%"></div>';
+      '<img src="/img/3d/iron.webp" srcset="/img/3d/iron-s.webp 160w, /img/3d/iron-m.webp 256w, /img/3d/iron.webp 512w" sizes="80px" alt="" width="512" height="512" style="left:' + ((+at[0] + 16) / 3.52).toFixed(1) + '%;top:' + ((+at[1] + 8) / 1.12).toFixed(1) + '%"></div>';
   }
 
   /* The glass is a strip of 21 rendered water levels; stepping through them pours the water. */

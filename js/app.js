@@ -551,7 +551,7 @@
 
   /* Tracking started over at this moment: everything marked before it was a trial run, not a real record.
      Settings, hours, blood tests, chat and the shopping list are kept. The settings screen can start over again later. */
-  var TRACKING_START = Date.parse('2026-12-31T15:10:00Z');
+  var TRACKING_START = Date.parse('2026-12-31T15:44:00Z');
   function restartTracking(st, at) {
     if ((st.trackingResetAt || 0) >= at) return false;
     var stamps = st.editStamps || {}, inv = st.pillInventory || {}, day0 = getIsraelTimeInfo(new Date(at)).dateKey;
@@ -770,6 +770,16 @@
       return;
     }
   }
+  // Marks are a record of what really happened, so an hour that is still far ahead asks first.
+  function okToMarkEarly(it, d) {
+    var il = getIsraelTimeInfo(), time = '';
+    if (d.dateKey > il.dateKey) return window.confirm('היום הזה עוד לא הגיע. לסמן בכל זאת?');
+    // After midnight the open day is still yesterday, so all its hours have passed.
+    if (d.dateKey < il.dateKey || il.totalMinutes < dayStartMinutes(parseTimeToMinutes(state.customSchedule && state.customSchedule.wakeTime, 420))) return true;
+    boardRows(d, il).forEach(function (r) { r.items.forEach(function (x) { if (x.kind === it.kind && x.id === it.id) time = r.time; }); });
+    return !time || parseTimeToMinutes(time, 0) - il.totalMinutes <= 60 || window.confirm('השעה ' + time + ' עוד לא הגיעה. לסמן בכל זאת?');
+  }
+
   function tapItem(it) {
     ensureToday();
     var idx = state.selectedDayIndex, d = state.days[idx], key = d.dateKey, name = itemShort(it), id = it.kind + it.id;
@@ -778,6 +788,7 @@
       showToast(name + ' כבר סומן ✓', function () { setMarks(key, [it], false); }, 'לבטל סימון');
       return;
     }
+    if (!okToMarkEarly(it, d)) return;
     lastMark = { key: id, at: Date.now() };
     markItems(idx, [it], it.id === 'supp_iron' ? 'ברזל ✓ שעתיים בלי קפה' : 'סומן: ' + name + ' ✓');
   }
