@@ -30,7 +30,7 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     subprocess.check_call(['g++', '-O3', '-march=native', '-ffast-math', '-fopenmp', os.path.join(ROOT, 'tools', 'render3d.cpp'), '-o', EXE])
     want = sys.argv[1:]
-    for n in 'iron probiotic magnesium zinc d3 b12 b12a b12b great tired lowSugar nausea ring bead drop bell gear bowl shield heart flame clock check tube book lemon egg apple toast tea'.split():
+    for n in 'iron probiotic magnesium zinc d3 b12 b12a b12b great tired lowSugar nausea ring bead drop bell gear bowl shield heart flame clock check tube book lemon egg apple toast tea avocado fish chicken potato pan rice oats meatballs'.split():
         if want and n not in want: continue
         size = 96 if n == 'bead' else 384
         img(denoise(shot(n, size, size, 200))).save(os.path.join(OUT, n + '.webp'), quality=88, method=6)
@@ -39,5 +39,5 @@ if __name__ == '__main__':
         W, H = 240, 312
         strip = Image.new('RGBA', (W * 21, H))
         for i in range(21): strip.paste(img(denoise(shot('glass', W, H, 120, i / 20))), (i * W, 0))
-        strip.save(os.path.join(OUT, 'glass.webp'), quality=86, method=6)
+        strip.save(os.path.join(OUT, 'glass.webp'), quality=62, alpha_quality=85, method=6)
         print('glass')

@@ -37,7 +37,7 @@
     }).join('');
 
     return DEFS +
-      '<section class="bd-tile bd-tray" aria-label="כדורים ואוכל"><header class="bd-head"><h3 data-tray-title></h3><p class="bd-num"><b class="num" data-tray-count></b></p></header><ol class="bd-rows">' + rows + '</ol></section>' +
+      '<section class="bd-tile bd-tray" aria-label="כדורים ואוכל"><header class="bd-head"><h3 data-tray-title></h3><p class="bd-num"><b class="num" data-tray-count></b></p></header><button type="button" class="bd-fold" data-fold aria-expanded="false">' + art('check', 'bd-fold-ic') + '<span></span></button><ol class="bd-rows">' + rows + '</ol></section>' +
 
       '<section class="bd-tile bd-water" aria-label="שתייה"><button type="button" id="boardWaterBtn" class="bd-hit" aria-label="הוספת כוס מים"></button>' +
         '<h3>מים</h3><p class="bd-num" id="kpiWaterVal"></p>' +
@@ -102,7 +102,28 @@
     }, Math.max(40, Math.min(150, 800 / Math.max(1, Math.abs(to - el.__f)))));
   }
 
+  /* Rows that are fully marked fold into one line. Decided when the screen is opened (or the day/hour changes),
+     so a row never jumps away under the finger that just marked it. */
+  function fold(root, d) {
+    var btn = root.querySelector('[data-fold]'), key = d.dayLabel + d.rows.map(function (r) { return r.now ? 1 : 0; }).join('');
+    if (root.__foldKey !== key) {
+      root.__foldKey = key;
+      root.__folded = d.rows.map(function (r) { return !r.now && r.items.every(function (it) { return it.done; }); });
+      root.__open = false;
+    }
+    var times = [];
+    d.rows.forEach(function (r, i) {
+      if (root.__folded[i] && !r.items.every(function (it) { return it.done; })) root.__folded[i] = false;
+      if (root.__folded[i]) times.push(r.time);
+      root.querySelector('[data-row="' + i + '"]').hidden = root.__folded[i] && !root.__open;
+    });
+    btn.hidden = !times.length;
+    btn.setAttribute('aria-expanded', root.__open ? 'true' : 'false');
+    btn.lastChild.textContent = root.__open ? 'הסתרת מה שכבר סומן' : 'כבר סומן: ' + times.join(', ');
+  }
+
   function update(root, d) {
+    fold(root, d);
     function q(s) { return root.querySelector(s); }
     q('[data-tray-title]').textContent = d.isToday ? 'כדורים ואוכל' : 'כדורים ואוכל, ' + d.dayLabel;
     setHtml(q('[data-tray-count]'), d.done + '<small>/' + d.total + '</small>');
@@ -158,6 +179,7 @@
 
   window.LTBoard = {
     ring: ring,
+    refold: function (root) { if (root) root.__foldKey = null; },
     FOOD: FOOD,
     render: function (root, d, on) {
       if (!root) return;
@@ -169,7 +191,8 @@
           var b = ev.target.closest('button');
           if (!b) return;
           var h = root.__on;
-          if (b.hasAttribute('data-item')) h.item(b.getAttribute('data-kind'), b.getAttribute('data-item'));
+          if (b.hasAttribute('data-fold')) { root.__open = !root.__open; fold(root, root.__d); }
+          else if (b.hasAttribute('data-item')) h.item(b.getAttribute('data-kind'), b.getAttribute('data-item'));
           else if (b.id === 'boardWaterBtn') h.water(1);
           else if (b.id === 'boardWaterMinus') h.water(-1);
           else if (b.id === 'boardDialBtn') h.schedule();
@@ -178,6 +201,7 @@
         };
       }
       root.__on = on;
+      root.__d = d;
       update(root, d);
     }
   };

@@ -472,3 +472,35 @@ body #toastContainer .toast-undo-btn { pointer-events: auto; flex-shrink: 0; min
   .bd-key .bd-pill { width: 44px; height: 44px; } .bd-key .bd-check { inset-inline-start: 50%; margin-inline-start: -20px; width: 40px; height: 40px; top: 8px; margin-top: 0; }
 }
 @media (min-width: 375px) and (max-width: 420px) { .bd-key b { font-size: 14.5px; letter-spacing: -.02em; } .bd-pill { width: 45px; height: 45px; } .bd-key { gap: 2px; padding-inline: 3px; } }
+
+/* ---------- Marked rows folded into one line ---------- */
+.bd-row[hidden], .bd-fold[hidden] { display: none; }
+.bd-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 10px; padding: 4px 12px; border-radius: 16px; background: var(--bd-now); color: var(--bd-ink); font-size: 14px; font-weight: 500; text-align: start; font-variant-numeric: tabular-nums; }
+.bd-fold-ic { width: 26px; height: 26px; }
+.bd-fold::after { content: ""; width: 8px; height: 8px; margin-inline-start: auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform .2s; }
+.bd-fold[aria-expanded=true]::after { transform: rotate(-135deg) translate(-2px, -2px); }
+
+/* ---------- Recipes: a card per dish, the recipe itself opens on tap ---------- */
+#recipesGrid { gap: 10px; }
+.rec-card { position: relative; border-radius: 24px; background: var(--bd-1); border: 1px solid var(--bd-edge); }
+.rec-open { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 92px; padding: 8px 10px; padding-inline-end: 56px; border-radius: inherit; text-align: start; color: var(--bd-ink); transition: transform .16s; }
+.rec-open:active { transform: scale(.98); }
+.rec-open .o3 { width: 76px; height: 76px; }
+.rec-txt { min-width: 0; }
+.rec-txt b { display: block; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.rec-txt small { display: block; margin-top: 3px; font-size: 14px; color: var(--bd-muted); }
+.rec-card .fav-btn { position: absolute; inset-inline-end: 6px; top: 50%; width: 44px; height: 44px; margin-top: -22px; }
+.cook-art .o3 { width: 84px; height: 84px; }
+.cook-tags { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--text-muted); }
+.cook-art { flex-shrink: 0; }
+button:has(> .lt-ic), button:has(> .lt-ic:only-child) { gap: .4em; }
+.rec-filters { display: flex; gap: 6px; overflow-x: auto; margin-inline: -4px; padding: 2px 4px 6px; }
+.rec-filters > button { flex-shrink: 0; white-space: nowrap; }
+
+/* ---------- Today: detailed lists, closed until asked for ---------- */
+.home-lists-title { padding-inline: 6px; font-size: 15px; font-weight: 500; }
+body.lt .home-seg-btn:not(.active) { color: var(--bd-ink); }
+.home-seg-btn::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-start: 7px; border: solid currentColor; border-width: 0 1.8px 1.8px 0; transform: translateY(-3px) rotate(45deg); }
+.home-seg-btn[aria-expanded=true]::after { transform: rotate(-135deg); }
+.home-seg-bar { scroll-margin-top: 76px; }
+#whatsappQuickTemplates button { min-height: 44px; }
