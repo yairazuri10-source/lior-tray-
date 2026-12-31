@@ -8,7 +8,7 @@
 - `OneSignalSDKWorker.js` – service worker (אופליין + התראות)
 
 ## משתני סביבה (Vercel)
-`GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `APP_ACCESS_CODE`, `ONESIGNAL_REST_API_KEY`; מומלץ: `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`.
+`GEMINI_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `APP_ACCESS_CODE`, `ONESIGNAL_REST_API_KEY`, `LIOR_DB_SECRET`; מומלץ: `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## פיתוח ובדיקות
 ```bash
