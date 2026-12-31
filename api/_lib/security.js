@@ -6,6 +6,7 @@
 //   APP_ACCESS_CODE          — code the app sends in the `x-lior-key` header
 //   CRON_SECRET              — secret for scheduled calls (Authorization: Bearer … or ?key=…)
 //   ALLOWED_ORIGINS          — comma separated extra origins allowed by CORS
+//   LIOR_DB_SECRET           — sent as `x-lior-db`; the row policy on lior_tray_state lets nobody in without it
 //   SUPABASE_SERVICE_ROLE_KEY — preferred over SUPABASE_ANON_KEY when present
 
 const crypto = require('crypto');
@@ -108,11 +109,10 @@ function supabaseConfig() {
   let url = raw.replace(/\/+$/, '');
   try { url = new URL(raw).origin; } catch (e) {}
   const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
-  return {
-    url,
-    key,
-    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
-  };
+  const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
+  const dbSecret = (process.env.LIOR_DB_SECRET || '').trim();
+  if (dbSecret) headers['x-lior-db'] = dbSecret;
+  return { url, key, headers };
 }
 
 module.exports = {
