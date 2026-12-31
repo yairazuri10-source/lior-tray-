@@ -10,7 +10,7 @@ try {
   // Offline on first install: push will attach on the next update.
 }
 
-const CACHE = 'lior-tray-shell-v9';
+const CACHE = 'lior-tray-shell-v10';
 const SHELL = [
   '/',
   '/index.html',
@@ -41,7 +41,13 @@ const SHELL = [
   '/img/3d/bead.webp',
   '/img/3d/check.webp',
   '/img/3d/flame.webp',
-  '/img/3d/glass.webp'
+  '/img/3d/glass.webp',
+  '/img/3d/lemon.webp',
+  '/img/3d/egg.webp',
+  '/img/3d/apple.webp',
+  '/img/3d/bowl.webp',
+  '/img/3d/toast.webp',
+  '/img/3d/tea.webp'
 ];
 
 self.addEventListener('install', (event) => {

@@ -126,8 +126,14 @@
   // Converts a clock time into "minutes since wake-up" (supports late-night sleep like 00:30 or 01:00)
   function toAwakeTimelineMinutes(timeStr, wakeMins) {
     var m = parseTimeToMinutes(timeStr, wakeMins);
-    if (m < wakeMins - 120) m += 1440;
+    if (m < dayStartMinutes(wakeMins)) m += 1440;
     return m;
+  }
+
+  /* A day runs until two hours before wake-up (05:00 at the latest), not until midnight:
+     magnesium taken at 00:30 belongs to the evening before. */
+  function dayStartMinutes(wakeMins) {
+    return Math.max(0, Math.min(300, wakeMins - 120));
   }
 
   function formatDurationHe(mins) {
@@ -444,7 +450,10 @@
       var hours = d.getHours();
       var mins = d.getMinutes();
       var secs = d.getSeconds();
-      var greeting = hours < 12 ? 'בוקר טוב ליאורי ☀️' : (hours < 17 ? 'צהריים טובים ליאורי 🌿' : (hours < 21 ? 'ערב נעים ליאורי 🌆' : 'לילה רגוע ליאורי 🌙'));
+      var wake = parseTimeToMinutes(state && state.customSchedule && state.customSchedule.wakeTime, 420);
+      var beforeDayStart = hours * 60 + mins < dayStartMinutes(wake);
+      if (beforeDayStart) d.setDate(d.getDate() - 1);
+      var greeting = beforeDayStart ? 'לילה רגוע ליאורי 🌙' : hours < 12 ? 'בוקר טוב ליאורי ☀️' : (hours < 17 ? 'צהריים טובים ליאורי 🌿' : (hours < 21 ? 'ערב נעים ליאורי 🌆' : 'לילה רגוע ליאורי 🌙'));
       var y = d.getFullYear();
       var mo = String(d.getMonth() + 1).padStart(2, '0');
       var da = String(d.getDate()).padStart(2, '0');
@@ -458,7 +467,7 @@
         totalMinutes: hours * 60 + mins,
         greeting: greeting,
         timeStr: String(hours).padStart(2, '0') + ':' + String(mins).padStart(2, '0'),
-        dateLabel: now.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: 'numeric', month: 'long' })
+        dateLabel: d.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })
       };
     } catch (e) {
       var f = new Date();
@@ -498,7 +507,7 @@
   function getActiveStationByTime(totalMinutes) {
     var sched = (state && state.customSchedule) ? state.customSchedule : DEFAULT_CUSTOM_SCHEDULE;
     var wakeM = parseTimeToMinutes(sched.wakeTime || '07:00', 420);
-    var nowRel = totalMinutes < wakeM - 120 ? totalMinutes + 1440 : totalMinutes;
+    var nowRel = totalMinutes < dayStartMinutes(wakeM) ? totalMinutes + 1440 : totalMinutes;
 
     var currentIndex = 0;
     for (var i = 0; i < stationsTemplate.length; i++) {
@@ -590,7 +599,7 @@
   function loadState() {
     try {
       var raw = window.__ltStorage.get(STORAGE_KEY);
-      if (!raw) return;
+      if (!raw) { resetEditTracking(); return; }
       var parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
         var def = buildDefaultState();
@@ -626,7 +635,8 @@
     } catch (e) {
       state = buildDefaultState();
     }
-    if (rolloverWeekDays()) saveLocalUiOnly();
+    resetEditTracking();
+    if (rolloverWeekDays()) { resetEditTracking(); saveLocalUiOnly(); }
   }
 
   /* Single source of truth for marking a supplement taken / not taken.
@@ -634,11 +644,11 @@
   function setSupplementChecked(dObj, id, value) {
     if (!dObj || !id) return false;
     if (!dObj.checkedSupplements) dObj.checkedSupplements = {};
+    if (id === 'supp_b12') dObj.b12Halves = { morning: !!value, noon: !!value };
     var was = !!dObj.checkedSupplements[id];
     if (was === !!value) return false;
     dObj.checkedSupplements[id] = !!value;
     if (id === 'supp_iron') dObj.ironTakenAtMs = value ? Date.now() : null;
-    if (id === 'supp_b12') dObj.b12Halves = { morning: !!value, noon: !!value };
     if (!state.pillInventory) state.pillInventory = {};
     if (value) {
       if ((state.pillInventory[id] || 0) > 0) state.pillInventory[id]--;
@@ -647,6 +657,209 @@
     }
     return true;
   }
+
+  // One half of the split B12. The whole pill counts (and leaves the bottle) once both halves are taken.
+  function setB12Half(dObj, half, value) {
+    var halves = Object.assign({ morning: false, noon: false }, dObj.b12Halves);
+    halves[half] = !!value;
+    setSupplementChecked(dObj, 'supp_b12', halves.morning && halves.noon);
+    dObj.b12Halves = halves;
+  }
+
+  function setMealChecked(dObj, slotKey, value) {
+    if (!dObj.checkedMeals) dObj.checkedMeals = {};
+    dObj.checkedMeals[slotKey] = !!value;
+    if (value && slotKey !== 'st_iron') dObj.lastMealCheckedAtMs = Date.now();
+  }
+
+  /* What a station holds: its pill (or its half of the B12) and its food. */
+  function stationPills(st) {
+    var has = function (id) { return supplementsData.some(function (s) { return s.id === id; }); };
+    var out = [];
+    if (st.suppId === 'supp_b12') { if (has('supp_b12')) out.push({ kind: 'half', id: 'morning' }); }
+    else if (has(st.suppId)) out.push({ kind: 'pill', id: st.suppId });
+    if (st.slotKey === 'st_lunch' && has('supp_b12')) out.push({ kind: 'half', id: 'noon' });
+    return out;
+  }
+
+  function isMarked(dObj, it) {
+    if (it.kind === 'half') return !!(dObj.checkedSupplements && dObj.checkedSupplements.supp_b12) || !!(dObj.b12Halves && dObj.b12Halves[it.id]);
+    return !!((it.kind === 'meal' ? dObj.checkedMeals : dObj.checkedSupplements) || {})[it.id];
+  }
+  function setMarked(dObj, it, value) {
+    if (it.kind === 'half') setB12Half(dObj, it.id, value);
+    else if (it.kind === 'meal') setMealChecked(dObj, it.id, value);
+    else setSupplementChecked(dObj, it.id, value);
+  }
+  var FOOD_NAMES = { st_iron: 'מים ולימון', st_breakfast: 'ארוחת בוקר', st_snack: 'ביניים', st_lunch: 'צהריים', st_dinner: 'ערב קל', st_night: 'תה לילה' };
+  function itemName(it) {
+    if (it.kind === 'half') return it.id === 'morning' ? '½ B12 בוקר' : '½ B12 צהריים';
+    if (it.kind === 'meal') return FOOD_NAMES[it.id] || it.id;
+    var s = supplementsData.find(function (x) { return x.id === it.id; });
+    return s ? s.shortName.split(' (')[0] : it.id;
+  }
+  // "ברזל" rather than "ברזל ביסגליצינאט": for the board keys and for messages.
+  function itemShort(it) { return itemName(it).replace(/^ויטמין | (ביסגליצינאט|בולארדי|גליצינאט|פיקולינט).*$/g, ''); }
+
+  /* The app can stay open overnight. Whenever it is looked at or touched, make sure "today" is really today. */
+  var shownToday = null;
+  function ensureToday() {
+    var il = getIsraelTimeInfo();
+    if (shownToday === il.dateKey) return false;
+    var first = shownToday === null;
+    shownToday = il.dateKey;
+    if (rolloverWeekDays()) { resetEditTracking(); saveLocalUiOnly(); }
+    state.selectedDayIndex = il.dayIndex;
+    if (!first) renderAll();
+    return !first;
+  }
+
+  /* Every tap that marks something goes through here. A tap marks; it never silently removes a mark:
+     tapping a marked item offers to undo it, and an accidental double tap does nothing. */
+  var lastMark = { key: '', at: 0 };
+  function commitMarks(dayIdx) {
+    syncDayCompletionToRealCalendar(dayIdx);
+    saveState();
+    renderAll();
+  }
+  function setMarks(dateKey, items, value) {
+    for (var i = 0; i < 7; i++) {
+      var d = state.days[i];
+      if (!d || d.dateKey !== dateKey) continue;
+      items.forEach(function (it) { if (isMarked(d, it) !== value) setMarked(d, it, value); });
+      commitMarks(i);
+      return;
+    }
+  }
+  function tapItem(it) {
+    ensureToday();
+    var idx = state.selectedDayIndex, d = state.days[idx], key = d.dateKey, name = itemShort(it), id = it.kind + it.id;
+    if (isMarked(d, it)) {
+      if (lastMark.key === id && Date.now() - lastMark.at < 900) return;
+      showToast(name + ' כבר סומן ✓', function () { setMarks(key, [it], false); }, 'לבטל סימון');
+      return;
+    }
+    lastMark = { key: id, at: Date.now() };
+    markItems(idx, [it], it.id === 'supp_iron' ? 'ברזל ✓ שעתיים בלי קפה' : 'סומן: ' + name + ' ✓');
+  }
+  function markItems(idx, items, msg) {
+    var d = state.days[idx], key = d.dateKey, prev = countPillsDone(d);
+    var fresh = items.filter(function (it) { return !isMarked(d, it); });
+    if (!fresh.length) return false;
+    fresh.forEach(function (it) { setMarked(d, it, true); });
+    commitMarks(idx);
+    var next = countPillsDone(state.days[idx]);
+    checkCelebrationTrigger(prev, next);
+    if (next === prev) playChime('tap');
+    if (!(next === supplementsData.length && next > prev)) showToast(msg, function () { setMarks(key, fresh, false); });
+    return true;
+  }
+  // A pill id from a notification or from the assistant. For the split B12: the next half that is still open.
+  function pillItem(dObj, ref) {
+    var m = String(ref).split(':');
+    if (m[0] !== 'supp_b12') return { kind: 'pill', id: m[0] };
+    var h = m[1] || (dObj.b12Halves && dObj.b12Halves.morning ? 'noon' : 'morning');
+    return { kind: 'half', id: h === 'noon' ? 'noon' : 'morning' };
+  }
+
+  /* ---- Edit tracking for cloud sync ----
+     The state is viewed as a flat list of small facts (one pill on one date, one shopping item, one setting).
+     Each save stamps the facts that changed, so two devices can be merged fact by fact: the latest action wins. */
+  var DEVICE_ONLY = ['activeTab', 'selectedDayIndex', 'recipeSearch', 'recipeFilter', 'recipesSubTab', 'shoppingCatFilter', 'supermarketMode', 'expandedRecipeIds', 'selectedLabMetric', 'matrixPillId', 'matrixFoodKey', 'editStamps'];
+  var lastFacts = {};
+  function facts(st) {
+    var out = {};
+    function put(path, v) { if (v !== undefined) out[JSON.stringify(path)] = JSON.stringify(v); }
+    Object.keys(st).forEach(function (k) {
+      var v = st[k];
+      if (DEVICE_ONLY.indexOf(k) !== -1 || v === undefined) return;
+      if (k === 'days') {
+        Object.keys(v || {}).forEach(function (i) {
+          var d = v[i];
+          if (!d || !d.dateKey) return;
+          Object.keys(d).forEach(function (f) {
+            if (f === 'dateKey') return;
+            if (f === 'checkedSupplements' || f === 'checkedMeals' || f === 'b12Halves') Object.keys(d[f] || {}).forEach(function (x) { put(['day', d.dateKey, f, x], d[f][x]); });
+            else put(['day', d.dateKey, f], d[f]);
+          });
+        });
+      } else if (k === 'shoppingList' && Array.isArray(v)) {
+        v.forEach(function (it) { if (it && it.id) put(['shop', it.id], it); });
+      } else if (k === 'pillInventory' || k === 'completedDates' || k === 'history' || k === 'labCurrentValues') {
+        Object.keys(v || {}).forEach(function (x) { put(['map', k, x], v[x]); });
+      } else put(['top', k], v);
+    });
+    return out;
+  }
+  function resetEditTracking() { lastFacts = facts(state); }
+  function stampEdits() {
+    var now = Date.now(), cur = facts(state), st = state.editStamps || (state.editStamps = {}), n = 0;
+    Object.keys(Object.assign({}, lastFacts, cur)).forEach(function (p) { if (lastFacts[p] !== cur[p]) { st[p] = now; n++; } });
+    lastFacts = cur;
+    // Days that already moved to the history no longer need stamps.
+    var oldest = getDateKeyForWeekDayIndex(0);
+    Object.keys(st).forEach(function (p) {
+      var a = JSON.parse(p);
+      if ((a[0] === 'day' && a[1] < oldest) || (a[0] === 'shop' && !cur[p] && now - st[p] > 30 * 864e5)) delete st[p];
+    });
+    return n;
+  }
+  function mergeStates(local, remote, stampedOnly) {
+    var out = JSON.parse(JSON.stringify(remote));
+    var L = facts(local), R = facts(remote), lt = local.editStamps || {}, rt = remote.editStamps || {};
+    out.days = out.days || {};
+    // A slot that belongs to a newer week replaces the older one before its facts are compared.
+    Object.keys(local.days || {}).forEach(function (i) {
+      var l = local.days[i], x = out.days[i];
+      if (l && (!x || (l.dateKey || '') > (x.dateKey || ''))) out.days[i] = JSON.parse(JSON.stringify(l));
+    });
+    var slot = {};
+    Object.keys(out.days).forEach(function (i) { if (out.days[i] && out.days[i].dateKey) slot[out.days[i].dateKey] = out.days[i]; });
+    function localWins(p, a) {
+      var tl = lt[p] || 0, tr = rt[p] || 0;
+      if (tl !== tr) return tl > tr;
+      if (stampedOnly) return false;
+      if (L[p] === undefined) return false;
+      if (R[p] === undefined) return true;
+      var lv = JSON.parse(L[p]), rv = JSON.parse(R[p]);
+      if (a[0] === 'day') return a.length === 4 ? !!lv && !rv : a[2] === 'waterCount' ? (lv || 0) > (rv || 0) : rv === null && lv !== null;
+      if (a[1] === 'history') return ((lv && lv.pills) || 0) > ((rv && rv.pills) || 0);
+      if (a[1] === 'bestStreak') return (lv || 0) > (rv || 0);
+      return false;
+    }
+    Object.keys(Object.assign({}, L, R)).forEach(function (p) {
+      if (L[p] === R[p]) return;
+      var a = JSON.parse(p);
+      if (!localWins(p, a)) return;
+      var v = L[p] === undefined ? undefined : JSON.parse(L[p]), box, key;
+      if (a[0] === 'day') {
+        box = slot[a[1]];
+        if (!box) return;
+        if (a.length === 4) { box = box[a[2]] || (box[a[2]] = {}); key = a[3]; } else key = a[2];
+      } else if (a[0] === 'shop') {
+        out.shoppingList = (out.shoppingList || []);
+        var at = out.shoppingList.findIndex(function (x) { return x && x.id === a[1]; });
+        if (v === undefined) { if (at !== -1) out.shoppingList.splice(at, 1); }
+        else if (at === -1) out.shoppingList.push(v);
+        else out.shoppingList[at] = v;
+        return;
+      } else if (a[0] === 'map') { box = out[a[1]] || (out[a[1]] = {}); key = a[2]; } else { box = out; key = a[1]; }
+      if (v === undefined) delete box[key]; else box[key] = v;
+    });
+    out.editStamps = Object.assign({}, rt);
+    Object.keys(lt).forEach(function (p) { if (lt[p] > (rt[p] || 0)) out.editStamps[p] = lt[p]; });
+    Object.keys(slot).forEach(function (k) {
+      var d = slot[k], h = d.b12Halves || {};
+      // The whole B12 follows its halves whenever the halves were used.
+      if (d.checkedSupplements && (h.morning || h.noon || d.checkedSupplements.supp_b12)) {
+        if (h.morning && h.noon) d.checkedSupplements.supp_b12 = true;
+        else if (h.morning || h.noon) d.checkedSupplements.supp_b12 = false;
+      }
+    });
+    DEVICE_ONLY.forEach(function (k) { if (k !== 'editStamps' && local[k] !== undefined) out[k] = local[k]; });
+    return out;
+  }
+  window.__mergeStates = mergeStates;
 
   /* Weekly rollover: state.days[0..6] holds the CURRENT week (Sunday..Saturday).
      Each slot is stamped with its real date. When a slot belongs to an older date,
@@ -698,6 +911,7 @@
 
   function saveState() {
     try {
+      stampEdits();
       window.__ltStorage.set(STORAGE_KEY, JSON.stringify(state));
       if (typeof window.__scheduleCloudPush === 'function') window.__scheduleCloudPush();
     } catch (e) {
@@ -765,20 +979,24 @@
     var lateOffset = (dObj.irregularMode === 'late') ? 120 : 0;
     var isSickDay = (dObj.irregularMode === 'sick');
 
+    var wakeM = parseTimeToMinutes((state.customSchedule && state.customSchedule.wakeTime) || '07:00', 420);
+    var nowRel = il.totalMinutes < dayStartMinutes(wakeM) ? il.totalMinutes + 1440 : il.totalMinutes;
     supplementsData.forEach(function (s) {
       if (isSickDay && s.id === 'supp_iron') return; // Clinical rule: pause iron during fever/acute illness
-      var wakeM = parseTimeToMinutes((state.customSchedule && state.customSchedule.wakeTime) || '07:00', 420);
-      var nowRel = il.totalMinutes < wakeM - 120 ? il.totalMinutes + 1440 : il.totalMinutes;
-      var dueRel = toAwakeTimelineMinutes(s.dueTimeStr, wakeM) + lateOffset;
-      if (!dObj.checkedSupplements[s.id] && nowRel >= (dueRel + grace)) {
-        missedSupps.push(s);
-      }
+      var parts = s.id === 'supp_b12' ? [
+        Object.assign({}, s, { half: 'morning', shortName: '½ B12 בוקר' }),
+        Object.assign({}, s, { half: 'noon', shortName: '½ B12 צהריים', dueTimeStr: (state.customSchedule && state.customSchedule.st_lunch) || '14:00' })
+      ] : [s];
+      parts.forEach(function (x) {
+        var it = x.half ? { kind: 'half', id: x.half } : { kind: 'pill', id: x.id };
+        if (!isMarked(dObj, it) && nowRel >= toAwakeTimelineMinutes(x.dueTimeStr, wakeM) + lateOffset + grace) missedSupps.push(x);
+      });
     });
+
+    missedSupps.sort(function (a, b) { return toAwakeTimelineMinutes(a.dueTimeStr, wakeM) - toAwakeTimelineMinutes(b.dueTimeStr, wakeM); });
 
     stationsTemplate.forEach(function (st) {
       if (isSickDay && st.slotKey === 'st_iron') return;
-      var wakeM = parseTimeToMinutes((state.customSchedule && state.customSchedule.wakeTime) || '07:00', 420);
-      var nowRel = il.totalMinutes < wakeM - 120 ? il.totalMinutes + 1440 : il.totalMinutes;
       var stRel = toAwakeTimelineMinutes(st.time, wakeM) + lateOffset;
       if (!dObj.checkedMeals[st.slotKey] && nowRel >= (stRel + grace)) {
         missedMeals.push(st);
@@ -849,7 +1067,7 @@
       box.classList.add('pointer-events-none');
       box.classList.remove('opacity-100', 'translate-y-0');
       box.classList.add('opacity-0', '-translate-y-2');
-    }, hasUndo ? 6000 : 2600);
+    }, hasUndo ? 4500 : 2600);
   }
 
   function copyTextToClipboard(text, successMsg) {
@@ -1027,20 +1245,16 @@
 
     // Hero Primary Action Button
     var markBtn = document.getElementById('heroMarkCurrentMealBtn');
-    var isCurDone = !!(dObj.checkedMeals[curSt.slotKey] && dObj.checkedSupplements[curSt.suppId]);
+    var curItems = stationPills(curSt).concat([{ kind: 'meal', id: curSt.slotKey }]);
+    var todayObj = state.days[il.dayIndex] || createEmptyDay();
+    var isCurDone = curItems.every(function (it) { return isMarked(todayObj, it); });
     if (markBtn) {
       markBtn.textContent = isCurDone ? ('תחנת ' + curSt.time + ' הושלמה ✓') : ('סמני ' + curSt.shortLabel + ' ✓');
       markBtn.onclick = function () {
-        var prevP = supplementsData.filter(function (s) { return !!dObj.checkedSupplements[s.id]; }).length;
-        dObj.checkedMeals[curSt.slotKey] = true;
-        if (curSt.slotKey !== 'st_iron') dObj.lastMealCheckedAtMs = Date.now();
-        setSupplementChecked(dObj, curSt.suppId, true);
-        syncDayCompletionToRealCalendar(state.selectedDayIndex);
-        var newP = supplementsData.filter(function (s) { return !!dObj.checkedSupplements[s.id]; }).length;
-        saveState();
-        renderAll();
-        checkCelebrationTrigger(prevP, newP);
-        if (!isCurDone && newP < 6) showToast('סומנה תחנת ' + curSt.time + ' והתוסף שלה ✓');
+        if (ensureToday()) return;
+        var now = getIsraelTimeInfo().dayIndex;
+        state.selectedDayIndex = now;
+        if (!markItems(now, curItems, 'סומן: ' + curSt.shortLabel + ' ✓')) showToast('תחנת ' + curSt.time + ' כבר סומנה ✓');
       };
     }
 
@@ -1059,7 +1273,7 @@
       var lateShift = dObj.irregularMode === 'late' ? 120 : 0;
       var isSick = dObj.irregularMode === 'sick';
       ribbon.innerHTML = stationsTemplate.map(function (st, idx) {
-        var pillDone = !!dObj.checkedSupplements[st.suppId];
+        var pillDone = stationPills(st).every(function (it) { return isMarked(dObj, it); });
         var mealDone = !!dObj.checkedMeals[st.slotKey];
         var bothDone = pillDone && mealDone;
         var isNow = (state.selectedDayIndex === il.dayIndex) && (idx === liveInfo.currentIndex);
@@ -1079,6 +1293,8 @@
       ribbon.querySelectorAll('[data-ribbon-jump]').forEach(function (btn) {
         btn.onclick = function () {
           var sk = btn.getAttribute('data-ribbon-jump');
+          var seg = document.querySelector('[data-seg-target="homeSubpanelMeals"]');
+          if (seg) seg.click();
           var target = document.querySelector('[data-station-card="' + sk + '"]');
           if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
         };
@@ -1172,23 +1388,13 @@
     }
 
     listBox.innerHTML = '';
-    var dObj = state.days[state.selectedDayIndex] || createEmptyDay();
 
     info.missedSupps.forEach(function (supp) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'missed-v2-item is-pill';
       btn.innerHTML = art3d(supp.id, 'o3-md') + '<span class="mi-time">' + supp.dueTimeStr + '</span><span class="mi-name">' + supp.shortName.split(' (')[0] + '</span><span class="mi-act">לקחתי ✓</span>';
-      btn.onclick = function () {
-        var prev = supplementsData.filter(function (s) { return !!dObj.checkedSupplements[s.id]; }).length;
-        setSupplementChecked(dObj, supp.id, true);
-        syncDayCompletionToRealCalendar(state.selectedDayIndex);
-        var next = supplementsData.filter(function (s) { return !!dObj.checkedSupplements[s.id]; }).length;
-        saveState();
-        renderAll();
-        checkCelebrationTrigger(prev, next);
-        if (next < 6) showToast('הושלם: ' + supp.shortName + ' ✓');
-      };
+      btn.onclick = function () { tapItem(supp.half ? { kind: 'half', id: supp.half } : { kind: 'pill', id: supp.id }); };
       listBox.appendChild(btn);
     });
 
@@ -1196,14 +1402,8 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'missed-v2-item is-meal';
-      btn.innerHTML = '<span class="mi-time">' + st.time + '</span><span class="mi-name">' + st.shortLabel + '</span><span class="mi-act">אכלתי ✓</span>';
-      btn.onclick = function () {
-        dObj.checkedMeals[st.slotKey] = true;
-        playChime('tap');
-        saveState();
-        renderAll();
-        showToast('סומנה ארוחת ' + st.shortLabel + ' ✓');
-      };
+      btn.innerHTML = '<img class="o3 o3-md" src="/img/3d/' + window.LTBoard.FOOD[st.slotKey] + '.webp" alt="" width="384" height="384"><span class="mi-time">' + st.time + '</span><span class="mi-name">' + FOOD_NAMES[st.slotKey] + '</span><span class="mi-act">אכלתי ✓</span>';
+      btn.onclick = function () { tapItem({ kind: 'meal', id: st.slotKey }); };
       listBox.appendChild(btn);
     });
   }
@@ -1348,47 +1548,8 @@
     }
   };
 
-  function getPillVisualMeta(s) {
-    if (PILL_VISUAL_META[s.id]) return PILL_VISUAL_META[s.id];
-    return {
-      brandTag: (s.brand || 'תוסף אישי').split(' ')[0],
-      goalTag: 'תוסף אישי',
-      tone: 'vt-b12',
-      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/></svg>'
-    };
-  }
-
   function countPillsDone(dObj) {
     return supplementsData.filter(function (x) { return !!dObj.checkedSupplements[x.id]; }).length;
-  }
-
-  function togglePill(id) {
-    var dObj = state.days[state.selectedDayIndex] || createEmptyDay();
-    var prev = countPillsDone(dObj);
-    var nextVal = !dObj.checkedSupplements[id];
-    setSupplementChecked(dObj, id, nextVal);
-    syncDayCompletionToRealCalendar(state.selectedDayIndex);
-    var nextCnt = countPillsDone(dObj);
-    saveState();
-    renderAll();
-    checkCelebrationTrigger(prev, nextCnt);
-    if (nextVal && nextCnt < 6) {
-      showToast(id === 'supp_iron' ? 'ברזל סומן ✓ הופעל טיימר שעתיים מקפה/חלב ⏳' : 'כל הכבוד ליאורי! הכדור סומן ✓');
-    }
-  }
-
-  function toggleB12Half(half) {
-    var dObj = state.days[state.selectedDayIndex] || createEmptyDay();
-    var prev = countPillsDone(dObj);
-    var halves = Object.assign({ morning: false, noon: false }, dObj.b12Halves);
-    halves[half] = !halves[half];
-    // Goes through setSupplementChecked so the stock is counted; it resets the halves, so they are written after.
-    setSupplementChecked(dObj, 'supp_b12', halves.morning && halves.noon);
-    dObj.b12Halves = halves;
-    syncDayCompletionToRealCalendar(state.selectedDayIndex);
-    saveState();
-    renderAll();
-    checkCelebrationTrigger(prev, countPillsDone(dObj));
   }
 
   /* Home board (js/board.js): collects today's real data and wires taps to the same actions the lists use. */
@@ -1401,32 +1562,54 @@
     return { state: 'wait', progress: elapsed / total, remMin: Math.ceil((total - elapsed) / 60000), unlock: unlock };
   }
 
+  /* One row per station: the pill and the food that go with it, side by side.
+     Supplements that belong to no station (added in the vitamin editor) get a row of their own. */
+  function boardRows(dObj, il) {
+    var info = getMissedItemsForSelectedDay(), isToday = state.selectedDayIndex === il.dayIndex;
+    var live = getActiveStationByTime(il.totalMinutes).currentStation.slotKey, covered = {};
+    var shift = dObj.irregularMode === 'late' ? 120 : 0;
+    function item(it) {
+      if (it.kind !== 'meal') covered[it.kind === 'half' ? 'supp_b12' : it.id] = true;
+      var missed = it.kind === 'meal' ? info.missedMeals.some(function (m) { return m.slotKey === it.id; })
+        : info.missedSupps.some(function (m) { return it.kind === 'half' ? m.half === it.id : m.id === it.id; });
+      return { kind: it.kind, id: it.id, name: itemShort(it).replace(/^(½ B12).*/, '$1'), full: itemName(it), done: isMarked(dObj, it), missed: missed };
+    }
+    var rows = stationsTemplate.map(function (st) {
+      return { time: minutesToTimeStr(parseTimeToMinutes(st.time, 420) + shift), now: isToday && st.slotKey === live, items: stationPills(st).map(function (it) { return item(it); }).concat([item({ kind: 'meal', id: st.slotKey })]) };
+    });
+    supplementsData.forEach(function (s) { if (!covered[s.id]) rows.push({ time: s.dueTimeStr, now: false, items: [item({ kind: 'pill', id: s.id })] }); });
+    return rows;
+  }
+
+  // The big check of a pill row. For the split B12 it marks the next open half.
+  function tapPill(id) {
+    ensureToday();
+    var d = state.days[state.selectedDayIndex];
+    tapItem(id === 'supp_b12' && !isMarked(d, { kind: 'pill', id: id }) ? pillItem(d, id) : { kind: 'pill', id: id });
+  }
+
   function renderBoard() {
     var root = document.getElementById('homeBoard');
     if (!root || !window.LTBoard) return;
     var il = getIsraelTimeInfo();
     var dObj = state.days[state.selectedDayIndex] || createEmptyDay();
     var today = state.days[il.dayIndex] || createEmptyDay();
-    var missed = getMissedItemsForSelectedDay().missedSupps.map(function (s) { return s.id; });
     var sched = state.customSchedule || DEFAULT_CUSTOM_SCHEDULE;
     var shortName = function (s) { return s.shortName.split(' (')[0].replace(/^ויטמין /, '').split(' ').slice(0, s.id === 'supp_d3' ? 3 : 1).join(' '); };
     var streak = calculateStreak();
     var data = {
       isToday: state.selectedDayIndex === il.dayIndex,
       dayLabel: 'יום ' + weekDayFullNames[state.selectedDayIndex],
-      pills: supplementsData.map(function (s) {
-        return {
-          id: s.id, name: shortName(s), time: s.dueTimeStr, done: !!dObj.checkedSupplements[s.id], missed: missed.indexOf(s.id) !== -1,
-          half: s.isB12Split ? Object.assign({ morning: false, noon: false }, dObj.b12Halves) : null
-        };
-      }),
+      rows: boardRows(dObj, il),
+      done: countPillsDone(dObj) + stationsTemplate.filter(function (st) { return !!dObj.checkedMeals[st.slotKey]; }).length,
+      total: supplementsData.length + stationsTemplate.length,
       water: dObj.waterCount || 0,
       waterGoal: state.waterGoal || 10,
       nowMin: il.totalMinutes,
       wake: parseTimeToMinutes(sched.wakeTime, 420),
       sleep: parseTimeToMinutes(sched.sleepTime, 1380),
       next: getActiveStationByTime(il.totalMinutes).nextStation.time,
-      stations: stationsTemplate.map(function (st) { return { min: parseTimeToMinutes(st.time, 420), done: !!today.checkedSupplements[st.suppId] }; }),
+      stations: stationsTemplate.map(function (st) { return { min: parseTimeToMinutes(st.time, 420), done: stationPills(st).every(function (it) { return isMarked(today, it); }) }; }),
       iron: ironWindow(today),
       week: {
         days: weekDayShortNames.map(function (n, i) { return { letter: n.charAt(0), today: i === il.dayIndex, future: i > il.dayIndex }; }),
@@ -1443,8 +1626,7 @@
       best: Math.max(state.bestStreak || 0, streak)
     };
     window.LTBoard.render(root, data, {
-      pill: togglePill,
-      half: toggleB12Half,
+      item: function (kind, id) { tapItem({ kind: kind, id: id }); },
       water: function (n) {
         dObj.waterCount = Math.max(0, Math.min(20, (dObj.waterCount || 0) + n));
         playChime('tap');
@@ -1494,7 +1676,7 @@
       var stock = state.pillInventory[s.id] !== undefined ? state.pillInventory[s.id] : 30;
       var mDone = !!(dObj.b12Halves && dObj.b12Halves.morning);
       var nDone = !!(dObj.b12Halves && dObj.b12Halves.noon);
-      var partialB12 = s.isB12Split && !isDone && (mDone || nDone);
+      var partialB12 = s.id === 'supp_b12' && !isDone && (mDone || nDone);
 
       var card = document.createElement('div');
       var stateCls = isDone ? ' is-done' : (partialB12 ? ' is-partial' : (isMissed ? ' is-missed' : ''));
@@ -1510,7 +1692,7 @@
       var stockChip = stock <= 10 ? '<span class="pr-chip pr-chip-stock">נותרו ' + stock + '</span>' : '';
 
       var b12Extra = '';
-      if (s.isB12Split) {
+      if (s.id === 'supp_b12') {
         var b12MornTime = (state.customSchedule && state.customSchedule.st_breakfast) || '08:30';
         var b12NoonTime = (state.customSchedule && state.customSchedule.st_lunch) || '14:00';
         b12Extra =
@@ -1537,10 +1719,10 @@
     });
 
     container.querySelectorAll('[data-pill-toggle]').forEach(function (btn) {
-      btn.onclick = function () { togglePill(btn.getAttribute('data-pill-toggle')); };
+      btn.onclick = function () { tapPill(btn.getAttribute('data-pill-toggle')); };
     });
     container.querySelectorAll('[data-b12-half]').forEach(function (btn) {
-      btn.onclick = function () { toggleB12Half(btn.getAttribute('data-b12-half')); };
+      btn.onclick = function () { tapItem({ kind: 'half', id: btn.getAttribute('data-b12-half') }); };
     });
   }
 
@@ -1600,13 +1782,7 @@
 
     grid.querySelectorAll('[data-meal-toggle]').forEach(function (btn) {
       btn.onclick = function () {
-        var key = btn.getAttribute('data-meal-toggle');
-        var nextVal = !dObj.checkedMeals[key];
-        dObj.checkedMeals[key] = nextVal;
-        if (nextVal && key !== 'st_iron') dObj.lastMealCheckedAtMs = Date.now();
-        playChime('tap');
-        saveState();
-        renderAll();
+        tapItem({ kind: 'meal', id: btn.getAttribute('data-meal-toggle') });
       };
     });
 
@@ -3021,20 +3197,17 @@
       var sid = action.pillId;
       var supp = supplementsData.find(function (s) { return s.id === sid; });
       if (supp) {
-        var prev = supplementsData.filter(function (s) { return !!todayObj.checkedSupplements[s.id]; }).length;
-        setSupplementChecked(todayObj, sid, true);
-        syncDayCompletionToRealCalendar(il.dayIndex);
-        var next = supplementsData.filter(function (s) { return !!todayObj.checkedSupplements[s.id]; }).length;
-        saveState();
-        renderAll();
-        checkCelebrationTrigger(prev, next);
+        var prev = countPillsDone(todayObj);
+        setMarked(todayObj, pillItem(todayObj, sid), true);
+        commitMarks(il.dayIndex);
+        checkCelebrationTrigger(prev, countPillsDone(todayObj));
         syncNote = 'סומן: ' + supp.shortName.split(' (')[0];
         if (!silent) showToast('ד״ר Gemini סימן: ' + supp.shortName + ' ✓');
       }
     } else if (action.type === 'uncheck_pill' && action.pillId) {
       var usid = action.pillId;
       var usupp = supplementsData.find(function (s) { return s.id === usid; });
-      if (usupp && todayObj.checkedSupplements[usid]) {
+      if (usupp && (todayObj.checkedSupplements[usid] || (usid === 'supp_b12' && (todayObj.b12Halves || {}).morning))) {
         setSupplementChecked(todayObj, usid, false);
         syncDayCompletionToRealCalendar(il.dayIndex);
         saveState();
@@ -3045,7 +3218,7 @@
     } else if (action.type === 'mark_meal' && action.slotKey) {
       var stObj = stationsTemplate.find(function (st) { return st.slotKey === action.slotKey; });
       if (stObj) {
-        todayObj.checkedMeals[action.slotKey] = true;
+        setMealChecked(todayObj, action.slotKey, true);
         playChime('tap');
         saveState();
         renderAll();
@@ -4395,6 +4568,7 @@
           chipBtn.type = 'button';
           chipBtn.className = 'tray-elevated tray-elevated-interactive px-2.5 py-1 rounded-full text-[11px] font-extrabold brand-text';
           chipBtn.textContent = chipTxt;
+          chipBtn.disabled = isAssistantLoading;
           chipBtn.onclick = function () { sendChatMessage(chipTxt); };
           chipsRow.appendChild(chipBtn);
         });
@@ -4406,6 +4580,7 @@
         retryBtn.type = 'button';
         retryBtn.className = 'tray-elevated tray-elevated-interactive px-3 py-1 rounded-xl text-[11px] font-extrabold brand-text';
         retryBtn.textContent = 'נסה שוב מול Gemini AI ↻';
+        retryBtn.disabled = isAssistantLoading;
         retryBtn.onclick = function () { sendChatMessage(msg.retryPrompt); };
         bubble.appendChild(retryBtn);
       }
@@ -4461,7 +4636,11 @@
 
     var sendBtn = document.getElementById('aiChatSendBtn');
     var connBadge = document.getElementById('geminiConnBadge');
-    if (sendBtn) sendBtn.disabled = true;
+    function lockQuestions(on) {
+      if (sendBtn) sendBtn.disabled = on;
+      document.querySelectorAll('.ai-quick-q, [data-ai-prompt]').forEach(function (b) { b.disabled = on; });
+    }
+    lockQuestions(true);
 
     state.chatHistory.push({ role: 'user', text: clean });
     if (state.chatHistory.length > 30) state.chatHistory = state.chatHistory.slice(-30);
@@ -4533,7 +4712,7 @@
     } finally {
       clearInterval(thinkingIntervalId);
       isAssistantLoading = false;
-      if (sendBtn) sendBtn.disabled = false;
+      lockQuestions(false);
       playChime('tap');
       saveState();
       renderAll();
@@ -4650,12 +4829,13 @@
       var ilNow = typeof getIsraelTimeInfo === 'function' ? getIsraelTimeInfo() : null;
       if (typeof loadCustomSupplementsIntoProtocol === 'function') loadCustomSupplementsIntoProtocol();
       var keepSearch = state ? state.recipeSearch : '', keepFilter = state ? state.recipeFilter : 'all';
+      var keepDay = state ? state.selectedDayIndex : null;
       loadState();
       if (state) {
         state.recipeSearch = keepSearch || '';
         state.recipeFilter = keepFilter || 'all';
         state.activeTab = keepTab;
-        if (ilNow && typeof ilNow.dayIndex === 'number') state.selectedDayIndex = ilNow.dayIndex;
+        state.selectedDayIndex = typeof keepDay === 'number' && shownToday === ilNow.dateKey ? keepDay : ilNow.dayIndex;
       }
       if (typeof window.__reloadScannedLabsFromStorage === 'function') window.__reloadScannedLabsFromStorage();
       renderAll();
@@ -6234,7 +6414,7 @@ var BIOMARKERS = [
       pasteRunBtn.addEventListener('click', function () {
         var ta = document.getElementById('ltPasteLabTextarea');
         var raw = (ta && ta.value || '').trim();
-        if (!raw) return;
+        if (!raw) { setScanningStatus('הדביקי קודם את תוצאות הבדיקה בתיבה.'); if (ta) ta.focus(); return; }
         var lines = raw.split(/\r?\n/).map(sanitizePdfLine).filter(Boolean);
         var pr = parseRowsFromPage(lines);
         var items = mapFoundToDisplayItems(pr.found);
@@ -6294,14 +6474,13 @@ var BIOMARKERS = [
     loadState();
     applyCustomScheduleToProtocol();
 
-    // Midnight / new-week rollover while the app stays open.
-    setInterval(function () {
-      if (rolloverWeekDays()) {
-        state.selectedDayIndex = getIsraelTimeInfo().dayIndex;
-        saveState();
-        renderAll();
-      }
-    }, 60000);
+    // Always open on today, and move to the new day even if the app stayed open overnight.
+    ensureToday();
+    setInterval(ensureToday, 20000);
+    ['visibilitychange', 'pageshow'].forEach(function (ev) {
+      (ev === 'pageshow' ? window : document).addEventListener(ev, function () { if (document.visibilityState === 'visible') ensureToday(); });
+    });
+    window.addEventListener('focus', ensureToday);
 
     // Tab Navigation
     document.querySelectorAll('[data-tab]').forEach(function (btn) {
@@ -6335,28 +6514,17 @@ var BIOMARKERS = [
       }
       if (!takeId && !focusId) return;
       try { history.replaceState(history.state, '', location.pathname + location.hash); } catch (e) { ltWarn(e); }
-      var sid = takeId || focusId;
+      var sid = String(takeId || focusId).split(':')[0];
       var supp = supplementsData.find(function (x) { return x.id === sid; });
       if (!supp) return;
       var ilN = getIsraelTimeInfo();
       state.selectedDayIndex = ilN.dayIndex;
       var dayN = state.days[ilN.dayIndex];
       var name = supp.shortName.split(' (')[0];
-      function markNow() {
-        setSupplementChecked(dayN, sid, true);
-        syncDayCompletionToRealCalendar(ilN.dayIndex);
-        saveState();
-        renderAll();
-      }
+      var item = pillItem(dayN, takeId || focusId);
       if (takeId) {
-        if (dayN.checkedSupplements[sid]) { showToast(name + ' כבר מסומן להיום ✓'); return; }
-        markNow();
-        showToast('סומן: ' + name + ' ✓', function () {
-          setSupplementChecked(dayN, sid, false);
-          syncDayCompletionToRealCalendar(ilN.dayIndex);
-          saveState();
-          renderAll();
-        });
+        if (isMarked(dayN, item)) { showToast(itemName(item) + ' כבר מסומן להיום ✓'); return; }
+        markItems(ilN.dayIndex, [item], 'סומן: ' + itemName(item) + ' ✓');
       } else {
         switchTab('today');
         var card = document.querySelector('[data-pill-toggle="' + sid + '"]');
@@ -6366,8 +6534,8 @@ var BIOMARKERS = [
           shell.classList.add('pill-focus-flash');
           setTimeout(function () { shell.classList.remove('pill-focus-flash'); }, 2400);
         }
-        if (!dayN.checkedSupplements[sid]) {
-          showToast('הגיע הזמן ל' + name, function () { markNow(); showToast('סומן: ' + name + ' ✓'); }, 'לקחתי ✓');
+        if (!isMarked(dayN, item)) {
+          showToast('הגיע הזמן ל' + name, function () { setTimeout(function () { markItems(getIsraelTimeInfo().dayIndex, [item], 'סומן: ' + itemName(item) + ' ✓'); }, 0); }, 'לקחתי ✓');
         }
       }
     }, 350);
@@ -6709,6 +6877,7 @@ var BIOMARKERS = [
     var addShopBtn = document.getElementById('addShopItemBtn');
     if (addShopBtn && addShopInp) {
       addShopBtn.onclick = function () {
+        if (!addShopInp.value.trim()) { showToast('כתבי שם של מוצר ואז לחצי הוספה'); addShopInp.focus(); return; }
         addShoppingItemByName(addShopInp.value, addShopCatSel ? addShopCatSel.value : 'auto');
         addShopInp.value = '';
       };
@@ -6779,7 +6948,7 @@ var BIOMARKERS = [
     if (saveLabBtn && labValInp) {
       saveLabBtn.onclick = function () {
         var v = parseFloat(labValInp.value);
-        if (isNaN(v) || v < 0) return;
+        if (isNaN(v) || v < 0) { showToast('הקלידי ערך של בדיקה'); labValInp.focus(); return; }
         state.labCurrentValues[state.selectedLabMetric] = v;
         recordLabPoint(state.selectedLabMetric, v);
         playChime('tap');
@@ -6853,6 +7022,8 @@ var BIOMARKERS = [
               if (!window.confirm('שחזור הגיבוי יחליף את כל הנתונים הנוכחיים במכשיר ובענן. להמשיך?')) { importInp.value = ''; return; }
               sanitizeDeep(imported);
               state = Object.assign(buildDefaultState(), imported);
+              rolloverWeekDays();
+              state.selectedDayIndex = getIsraelTimeInfo().dayIndex;
               scheduleDraft = Object.assign({}, DEFAULT_CUSTOM_SCHEDULE, state.customSchedule || {});
               applyCustomScheduleToProtocol();
               saveState();
@@ -6905,17 +7076,22 @@ var BIOMARKERS = [
     var chatInp = document.getElementById('aiChatInput');
     var chatSend = document.getElementById('aiChatSendBtn');
     if (chatSend && chatInp) {
-      chatSend.onclick = function () { sendChatMessage(chatInp.value); chatInp.value = ''; };
+      var sendTyped = function () {
+        if (isAssistantLoading) return; // keep the text until the previous answer arrives
+        if (!chatInp.value.trim()) { showToast('כתבי שאלה ואז לחצי על התייעצי'); chatInp.focus(); return; }
+        sendChatMessage(chatInp.value);
+        chatInp.value = '';
+      };
+      chatSend.onclick = sendTyped;
       chatInp.onkeydown = function (e) {
         if (e.key === 'Enter' && !e.isComposing) {
           e.preventDefault();
-          sendChatMessage(chatInp.value);
-          chatInp.value = '';
+          sendTyped();
         }
       };
     }
-    document.querySelectorAll('.ai-quick-q').forEach(function (b) {
-      b.onclick = function () { sendChatMessage(b.textContent); };
+    document.querySelectorAll('.ai-quick-q, [data-ai-prompt]').forEach(function (b) {
+      b.onclick = function () { sendChatMessage(b.getAttribute('data-ai-prompt') || b.textContent); };
     });
     var clearChat = document.getElementById('clearChatBtn');
     if (clearChat) {
@@ -7737,9 +7913,17 @@ var BIOMARKERS = [
     var statusEl = document.getElementById('cloudSyncStatusText');
     var forceBtn = document.getElementById('forceCloudSyncBtn');
     var pushTimer = null;
+    var MAIN_KEY = 'lior_tray_v9_clean_full';
+    var DIRTY_KEY = 'lior_tray_unsynced', AUX_KEY = 'lior_tray_aux_synced', TS_KEY = 'lior_tray_cloud_ts';
+    var AUX = { customSuppsRaw: 'lior_tray_custom_supps_v1', scannedLabsRaw: 'lior_tray_scanned_labs_v1', prevLabsRaw: 'lior_tray_lab_prev_scan_v1' };
     var isApplyingRemote = false;
-    var isSyncingNow = false;
-    var hasUnsavedLocalEdit = false;
+    var busy = null; // one sync conversation at a time
+    var editSeq = 0; // grows with every local edit, so an answer from the cloud knows whether it is already outdated
+    function read(k) { return window.__ltStorage ? window.__ltStorage.get(k) : null; }
+    function write(k, v) { if (window.__ltStorage) window.__ltStorage.set(k, v); }
+    // Unsaved edits are remembered on the phone, so a mark made offline is still sent after the app was closed.
+    function isDirty() { return read(DIRTY_KEY) === '1'; }
+    function setDirty(v) { write(DIRTY_KEY, v ? '1' : '0'); }
 
     function setSyncText(txt) {
       if (statusEl) statusEl.textContent = txt;
@@ -7758,198 +7942,147 @@ var BIOMARKERS = [
     }
 
     function buildFullSyncPayload() {
-      return {
-        mainStateRaw: window.__ltStorage ? window.__ltStorage.get('lior_tray_v9_clean_full') : null,
-        customSuppsRaw: window.__ltStorage ? window.__ltStorage.get('lior_tray_custom_supps_v1') : null,
-        scannedLabsRaw: window.__ltStorage ? window.__ltStorage.get('lior_tray_scanned_labs_v1') : null,
-        prevLabsRaw: window.__ltStorage ? window.__ltStorage.get('lior_tray_lab_prev_scan_v1') : null
-      };
+      var out = { mainStateRaw: read(MAIN_KEY) };
+      Object.keys(AUX).forEach(function (k) { out[k] = read(AUX[k]) || null; });
+      return out;
     }
+    function auxOf(p) { return JSON.stringify(Object.keys(AUX).map(function (k) { return (p && p[k]) || null; })); }
 
+    /* Cloud data comes in. With unsaved local edits the two are merged fact by fact; otherwise the cloud copy is taken as is. */
     function applyRemotePayload(payload, updatedAt) {
       if (!payload) return;
+      var keepLocal = isDirty(), localRaw = read(MAIN_KEY), mainRaw = payload.mainStateRaw || localRaw;
+      if (keepLocal && localRaw && payload.mainStateRaw) {
+        try { mainRaw = JSON.stringify(window.__mergeStates(JSON.parse(localRaw), JSON.parse(payload.mainStateRaw), !read(TS_KEY))); } catch (e) { ltWarnSync(e); mainRaw = localRaw; }
+      }
+      var lastAux = [];
+      try { lastAux = JSON.parse(read(AUX_KEY) || '[]'); } catch (e) { ltWarnSync(e); }
       isApplyingRemote = true;
       try {
-        if (payload.mainStateRaw) window.__ltStorage.set('lior_tray_v9_clean_full', payload.mainStateRaw);
-        if (payload.customSuppsRaw) window.__ltStorage.set('lior_tray_custom_supps_v1', payload.customSuppsRaw);
-        if (payload.scannedLabsRaw) window.__ltStorage.set('lior_tray_scanned_labs_v1', payload.scannedLabsRaw);
-        if (payload.prevLabsRaw) window.__ltStorage.set('lior_tray_lab_prev_scan_v1', payload.prevLabsRaw);
-        if (updatedAt) window.__ltStorage.set('lior_tray_cloud_ts', updatedAt);
+        if (mainRaw) write(MAIN_KEY, mainRaw);
+        Object.keys(AUX).forEach(function (k, i) {
+          var mine = read(AUX[k]) || null, editedHere = keepLocal && lastAux.length && mine !== lastAux[i];
+          if (payload[k] && !(editedHere && mine)) write(AUX[k], payload[k]);
+        });
+        write(AUX_KEY, auxOf(payload));
+        if (updatedAt) write(TS_KEY, updatedAt);
+        if (typeof window.__reloadStateFromStorageAndRender === 'function') window.__reloadStateFromStorageAndRender();
       } finally {
         isApplyingRemote = false;
       }
-      if (typeof window.__reloadStateFromStorageAndRender === 'function') {
-        window.__reloadStateFromStorageAndRender();
-      }
+    }
+    function ltWarnSync(e) { if (window.console) console.warn('sync', e && e.message); }
+
+    function describe(data, res) { return (data && data.error && (data.error.message || data.error)) || ('HTTP ' + res.status); }
+
+    async function getCloud() {
+      var res = await fetchWithAbort('/api/sync?_t=' + Date.now(), { method: 'GET', cache: 'no-store' }, 9000);
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.ok) throw new Error(describe(data, res));
+      return data;
     }
 
-    /* Field-level merge used when another device saved first: nothing checked on either device is lost. */
-    function mergeMainStates(localRaw, remoteRaw) {
-      var L, R;
-      try { L = JSON.parse(localRaw); R = JSON.parse(remoteRaw); } catch (e) { return remoteRaw; }
-      if (!L || !R || typeof L !== 'object' || typeof R !== 'object') return remoteRaw;
-      var out = R;
-      function unionTrue(a, b) { var o = Object.assign({}, a || {}); Object.keys(b || {}).forEach(function (k) { if (b[k]) o[k] = b[k]; }); return o; }
-      if (Array.isArray(L.days) || (L.days && typeof L.days === 'object')) {
-        out.days = out.days || {};
-        Object.keys(L.days).forEach(function (i) {
-          var l = L.days[i], r = out.days[i];
-          if (!l) return;
-          if (!r || r.dateKey !== l.dateKey) { if (!r || (l.dateKey && l.dateKey > (r.dateKey || ''))) out.days[i] = l; return; }
-          r.checkedSupplements = unionTrue(r.checkedSupplements, l.checkedSupplements);
-          r.checkedMeals = unionTrue(r.checkedMeals, l.checkedMeals);
-          r.waterCount = Math.max(r.waterCount || 0, l.waterCount || 0);
-          if (!r.mood && l.mood) r.mood = l.mood;
-        });
-      }
-      out.history = Object.assign({}, L.history || {}, out.history || {});
-      if (Array.isArray(L.shoppingList)) {
-        var have = {};
-        (out.shoppingList || []).forEach(function (it) { have[it.id] = true; });
-        out.shoppingList = (out.shoppingList || []).concat(L.shoppingList.filter(function (it) { return it && !have[it.id]; }));
-      }
-      if (L.labHistory) {
-        out.labHistory = out.labHistory || {};
-        Object.keys(L.labHistory).forEach(function (k) {
-          var seen = {};
-          var all = (out.labHistory[k] || []).concat(L.labHistory[k] || []).filter(function (p) { if (!p || seen[p.d]) return false; seen[p.d] = true; return true; });
-          out.labHistory[k] = all.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
-        });
-      }
-      return JSON.stringify(out);
-    }
-
-    async function pushToCloud(showSuccessToast) {
-      if (!isHttps || isApplyingRemote) return false;
-      try {
+    /* Sends local edits until the cloud holds all of them. Throws when the cloud cannot be reached. */
+    async function pushEdits() {
+      for (var round = 0; round < 5; round++) {
+        if (!read(TS_KEY)) {
+          // This device has never read the cloud: look first, so an empty phone can never replace real data.
+          var first = await getCloud();
+          if (first.payload && first.updatedAt) applyRemotePayload(first.payload, first.updatedAt);
+        }
+        var seq = editSeq, payload = buildFullSyncPayload();
         var res = await fetchWithAbort('/api/sync', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            payload: buildFullSyncPayload(),
-            baseUpdatedAt: (window.__ltStorage && window.__ltStorage.get('lior_tray_cloud_ts')) || undefined
-          })
+          body: JSON.stringify({ payload: payload, baseUpdatedAt: read(TS_KEY) || undefined })
         }, 9000);
         var data = await res.json().catch(function () { return {}; });
         if (res.status === 409 && data.conflict) {
-          // Another device saved newer data first — merge both sets of changes, then save the result once.
-          var mergedPayload = data.payload || {};
-          if (hasUnsavedLocalEdit && mergedPayload.mainStateRaw && window.__ltStorage) {
-            mergedPayload = Object.assign({}, mergedPayload, { mainStateRaw: mergeMainStates(window.__ltStorage.get('lior_tray_v9_clean_full'), mergedPayload.mainStateRaw) });
-          }
-          var needsResave = hasUnsavedLocalEdit && !pushToCloud.__retrying;
-          hasUnsavedLocalEdit = false;
-          applyRemotePayload(mergedPayload, data.updatedAt);
-          setSyncText('🟢 עודכן מהמכשיר השני');
-          if (showSuccessToast) notifyUser('נטענו נתונים חדשים יותר ממכשיר אחר');
-          if (needsResave) {
-            pushToCloud.__retrying = true;
-            try { await pushToCloud(false); } finally { pushToCloud.__retrying = false; }
-          }
-          return true;
+          applyRemotePayload(data.payload, data.updatedAt); // merged; the next round saves the result
+          continue;
         }
-        if (res.ok && data.ok) {
-          hasUnsavedLocalEdit = false;
-          if (window.__ltStorage && data.updatedAt) {
-            window.__ltStorage.set('lior_tray_cloud_ts', data.updatedAt);
-          }
-          var t = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
-          setSyncText('🟢 מחובר ומסונכרן בענן (עודכן ב-' + t + ')');
-          if (showSuccessToast) notifyUser('הנתונים נשמרו וסונכרנו בענן ✓');
-          return true;
-        }
-        var errMsg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + res.status);
-        setSyncText('⚠️ שגיאת שמירה לענן: ' + errMsg);
-        if (showSuccessToast) notifyUser('שגיאת סנכרון: ' + errMsg);
-        return false;
-      } catch (e) {
-        setSyncText('⚠️ לא ניתן להגיע לשרת הסנכרון כרגע (נשמר מקומית)');
-        if (showSuccessToast) notifyUser('אין חיבור זמני לשרת הסנכרון');
-        return false;
+        if (!res.ok || !data.ok) throw new Error(describe(data, res));
+        if (data.updatedAt) write(TS_KEY, data.updatedAt);
+        write(AUX_KEY, auxOf(payload));
+        if (seq === editSeq) { setDirty(false); return data.updatedAt; }
       }
+      return null;
+    }
+
+    async function pullCloud() {
+      var data = await getCloud();
+      if (!data.payload || !data.updatedAt) { setDirty(true); return pushEdits(); }
+      if (data.updatedAt !== read(TS_KEY)) {
+        applyRemotePayload(data.payload, data.updatedAt);
+        if (isDirty()) return pushEdits();
+      }
+      return data.updatedAt;
+    }
+
+    function clockText(iso) { return (iso ? new Date(iso) : new Date()).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); }
+
+    async function sync(manual) {
+      if (!isHttps) {
+        setSyncText('מצב מקומי — הסנכרון פועל אוטומטית באתר lior-tray.vercel.app');
+        if (manual) notifyUser('הסנכרון החי פועל באתר lior-tray.vercel.app');
+        return;
+      }
+      if (busy) { if (!manual) return; await busy; }
+      if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+      if (manual && forceBtn) { forceBtn.disabled = true; forceBtn.textContent = 'מסנכרן...'; }
+      var ok = true;
+      busy = (async function () {
+        try {
+          var at = isDirty() ? await pushEdits() : null;
+          if (!at || manual) at = await pullCloud();
+          setSyncText('🟢 מחובר ומסונכרן בענן (עודכן ב-' + clockText(at) + ')');
+          if (manual) notifyUser('הנתונים מסונכרנים בענן ✓');
+        } catch (e) {
+          ok = false;
+          setSyncText('⚠️ הענן לא זמין כרגע. הכל נשמר בטלפון ויעלה כשהחיבור יחזור');
+          if (manual) notifyUser('אין חיבור לענן כרגע. הנתונים שמורים בטלפון');
+        }
+      })();
+      await busy;
+      busy = null;
+      if (manual && forceBtn) { forceBtn.disabled = false; forceBtn.textContent = 'סנכרן עכשיו ↻'; }
+      if (isDirty() && navigator.onLine !== false && !pushTimer) pushTimer = setTimeout(function () { pushTimer = null; sync(false); }, ok ? 300 : 15000);
     }
 
     window.__scheduleCloudPush = function () {
-      if (!isHttps || isApplyingRemote) return;
-      hasUnsavedLocalEdit = true;
+      if (isApplyingRemote) return;
+      editSeq++;
+      setDirty(true);
+      if (!isHttps) return;
       if (pushTimer) clearTimeout(pushTimer);
-      pushTimer = setTimeout(function () {
-        pushTimer = null;
-        pushToCloud(false);
-      }, 500);
+      pushTimer = setTimeout(function () { pushTimer = null; sync(false); }, 500);
     };
 
-    async function pullFromCloud(manualTrigger) {
-      if (!isHttps) {
-        setSyncText('מצב מקומי — הסנכרון פועל אוטומטית באתר lior-tray.vercel.app');
-        if (manualTrigger) notifyUser('הסנכרון החי פועל באתר lior-tray.vercel.app');
-        return;
-      }
-      // If user just clicked something and a push is pending, flush push first!
-      if (hasUnsavedLocalEdit && !manualTrigger) return;
-      if (isSyncingNow && !manualTrigger) return;
-
-      isSyncingNow = true;
-      if (forceBtn && manualTrigger) {
-        forceBtn.disabled = true;
-        forceBtn.textContent = 'מסנכרן...';
-      }
-      try {
-        if (manualTrigger && hasUnsavedLocalEdit) {
-          await pushToCloud(true);
-          return;
-        }
-        var res = await fetchWithAbort('/api/sync?_t=' + Date.now(), {
-          method: 'GET',
-          cache: 'no-store'
-        }, 9000);
-        var data = await res.json().catch(function () { return {}; });
-        if (!res.ok || !data.ok) {
-          var msg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + res.status);
-          setSyncText('⚠️ שגיאת סנכרון: ' + msg);
-          if (manualTrigger) notifyUser('שגיאת סנכרון: ' + msg);
-          return;
-        }
-
-        if (data.payload && data.updatedAt) {
-          var lastCloudTs = (window.__ltStorage ? window.__ltStorage.get('lior_tray_cloud_ts') : '') || '';
-          if (manualTrigger || data.updatedAt !== lastCloudTs) {
-            applyRemotePayload(data.payload, data.updatedAt);
-          }
-          var t1 = new Date(data.updatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
-          setSyncText('🟢 מחובר ומסונכרן בענן (עודכן ב-' + t1 + ')');
-          if (manualTrigger) notifyUser('הנתונים והאחוזים מסונכרנים בענן ✓');
-        } else {
-          await pushToCloud(manualTrigger);
-        }
-      } catch (e) {
-        setSyncText('⚠️ אין חיבור זמני לענן — הנתונים נשמרים מקומית');
-        if (manualTrigger) notifyUser('אין חיבור זמני לשרת הענן');
-      } finally {
-        isSyncingNow = false;
-        if (forceBtn && manualTrigger) {
-          forceBtn.disabled = false;
-          forceBtn.textContent = 'סנכרן עכשיו ↻';
-        }
-      }
+    // Leaving the app right after a tap: send at once. The "unsaved" flag stays on, so the next open checks it arrived.
+    function flushOnLeave() {
+      if (!isHttps || !isDirty() || !read(TS_KEY)) return;
+      var body = JSON.stringify({ payload: buildFullSyncPayload(), baseUpdatedAt: read(TS_KEY) });
+      var small = new Blob([body]).size < 60000;
+      try { fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: small }).catch(function () { /* retried on next open */ }); } catch (e) { ltWarnSync(e); }
     }
 
     if (forceBtn) {
       forceBtn.addEventListener('click', function () {
-        if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
         setSyncText('מסנכרן...');
-        pullFromCloud(true);
+        sync(true);
       });
     }
 
     // Pull on startup, when the app comes back to the foreground, and every 30 seconds while visible.
-    setTimeout(function () { pullFromCloud(false); }, 80);
+    setTimeout(function () { sync(false); }, 80);
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') pullFromCloud(false);
+      if (document.visibilityState === 'visible') sync(false);
+      else flushOnLeave();
     });
-    window.addEventListener('focus', function () { pullFromCloud(false); });
+    window.addEventListener('focus', function () { sync(false); });
+    window.addEventListener('online', function () { sync(false); });
     setInterval(function () {
-      if (document.visibilityState === 'visible') pullFromCloud(false);
+      if (document.visibilityState === 'visible') sync(false);
     }, 30000);
   })();
 
