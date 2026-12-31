@@ -529,3 +529,94 @@ body.lt .text-\[11px\] { font-size: 13.5px !important; }
 @media (min-width: 900px) { .bd-tray { grid-row: span 2; } .bd-mood { grid-column: 1 / -1; } }
 @media (min-width: 900px) { .bd-tray { display: flex; flex-direction: column; } .bd-tray .bd-rows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; } .bd-tray .bd-row[hidden] { display: none; } }
 #labsTrajectorySvg { display: block; max-width: 560px; margin-inline: auto; }
+
+/* ==========================================================================
+   Finish: big objects, every item in its own colour, bold numbers
+   ========================================================================== */
+@media screen {
+body.lt { --key-base: #FFFFFF; --mix-a: 46%; --mix-b: 14%; }
+html body.day-scene {
+  --t-water: linear-gradient(165deg, #A9E4FF, #5CBDF8); --t-dial: linear-gradient(165deg, #DCD0FF, #AE95FF); --t-iron: linear-gradient(200deg, #FFD0E0, #FF9FC3);
+  --t-streak: linear-gradient(195deg, #FFE6AE, #FFB45F); --t-mood: linear-gradient(170deg, #FFF3C9, #FFE08F); --t-labs: linear-gradient(170deg, #EDE6FF, #CDBCFF);
+}
+html body.dark-theme { --key-base: #35277C; --mix-a: 52%; --mix-b: 14%;
+  --t-water: linear-gradient(170deg, #2B72C4, #263A8C); --t-dial: linear-gradient(170deg, #5A43C8, #35267F); --t-iron: linear-gradient(200deg, #A33F7C, #54297F); --t-streak: linear-gradient(195deg, #B4602F, #5E2C62); }
+
+:is([data-item=supp_iron], [data-tint=iron]) { --tint: #FF3B63; } [data-item=supp_probiotic] { --tint: #12BFA6; } [data-item=supp_zinc] { --tint: #9FB1D8; } [data-item=supp_magnesium] { --tint: #8E66FF; }
+[data-item=supp_d3] { --tint: #FFB81C; } [data-kind=half] { --tint: #FF4FB0; }
+[data-item=st_iron] { --tint: #FFE032; } [data-item=st_breakfast] { --tint: #FFC76B; } [data-item=st_snack] { --tint: #FF6B5E; } [data-item=st_lunch] { --tint: #6CCB5F; } [data-item=st_dinner] { --tint: #E8A04E; } [data-item=st_night] { --tint: #A991FF; }
+.bd-key:not(.on) { background: linear-gradient(255deg, color-mix(in srgb, var(--tint, #8E66FF) var(--mix-a), var(--key-base)) 0%, color-mix(in srgb, var(--tint, #8E66FF) var(--mix-b), var(--key-base)) 78%); }
+.bd-key { border-radius: 22px; min-height: 78px; gap: 6px; }
+.bd-key b { font-weight: 700; }
+.bd-pill, .bd-check { width: 58px; height: 58px; filter: drop-shadow(0 2px 1px var(--bd-drop)) drop-shadow(0 9px 7px var(--bd-drop)); }
+.bd-check { margin-top: -29px; }
+.bd-key:nth-child(1):nth-last-child(3) .bd-check, .bd-key:nth-child(1):nth-last-child(3) ~ .bd-key .bd-check { margin-inline-start: -29px; top: 5px; }
+
+.bd-num b { font-size: 52px; font-weight: 700; letter-spacing: -.045em; }
+.bd-tile h3 { font-weight: 700; }
+.bd-water .bd-glass { filter: drop-shadow(0 16px 12px rgba(6, 40, 120, .35)); }
+.bd-flame { width: 112px; height: 112px; }
+
+html body.lt .tray-card.hero-command-bg, html body.lt .tab-hero-strip { border: 0 !important; }
+html body.lt .hero-command-bg #heroCurrentMealTitle, html body.lt .tab-hero-strip h2 { font-weight: 700 !important; letter-spacing: -.02em; }
+html body.lt .tab-hero-strip h2 { font-size: 27px !important; }
+.hero-o3 { width: 138px; height: 138px; top: -22px; filter: drop-shadow(0 3px 2px var(--bd-drop)) drop-shadow(0 20px 16px var(--bd-drop)); }
+#heroArt .o3 { filter: drop-shadow(0 3px 2px var(--bd-drop)) drop-shadow(0 22px 16px var(--bd-drop)); }
+.o3-lg { width: 62px; height: 62px; } .o3-xl { width: 84px; height: 84px; }
+
+@media (max-width: 420px) { .bd-key { gap: 3px; } .bd-pill, .bd-check { width: 54px; height: 54px; } .bd-check { margin-top: -27px; } }
+@media (max-width: 374px) { .bd-pill, .bd-check, .bd-key .bd-pill, .bd-key .bd-check { width: 50px; height: 50px; } .bd-key .bd-check { margin-inline-start: -25px; } }
+@media (min-width: 900px) {
+  .bd-key { min-height: 104px; padding-inline: 14px; gap: 14px; border-radius: 26px; }
+  .bd-pill, .bd-check { width: 92px; height: 92px; } .bd-check { margin-top: -46px; inset-inline-start: 14px; }
+  .bd-key b { font-size: 20px; } .bd-key small { font-size: 15.5px; } .bd-when time { font-size: 19px; }
+  .bd-key:nth-child(1):nth-last-child(3), .bd-key:nth-child(1):nth-last-child(3) ~ .bd-key { min-height: 148px; }
+  .bd-key:nth-child(1):nth-last-child(3) .bd-check, .bd-key:nth-child(1):nth-last-child(3) ~ .bd-key .bd-check { margin-inline-start: -46px; top: 6px; }
+  .bd-row { grid-template-columns: 66px minmax(0, 1fr); }
+  .bd-tile { padding: 22px; } .bd-tile h3 { font-size: 21px; } .bd-num b { font-size: 76px; } .bd-num small { font-size: 19px; }
+  .bd-note { font-size: 16px; }
+  .bd-water .bd-glass { height: 280px; } .bd-water, .bd-dial { min-height: 420px; }
+  .bd-flame { width: 132px; height: 132px; } .bd-face { max-width: 136px; }
+  #heroArt { width: 210px; height: 210px; margin: -34px 0 -40px; }
+  html body.lt .hero-command-bg #heroCurrentMealTitle { font-size: 34px !important; }
+  html body.lt .hero-command-bg #heroCurrentMealQuickFood { font-size: 17px !important; }
+  .hero-o3 { width: 176px; height: 176px; top: -30px; } html body.lt .tab-hero-strip { padding-inline-end: 200px !important; } html body.lt .tab-hero-strip h2 { font-size: 34px !important; }
+}
+}
+
+/* The same colour language on every tab: a card takes the colour of the object it carries */
+@media screen {
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/iron"], > * > .o3[src*="/iron"]) { --tint: #FF3B63; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/probiotic"], > * > .o3[src*="/probiotic"]) { --tint: #12BFA6; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/zinc"], > * > .o3[src*="/zinc"]) { --tint: #9FB1D8; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/magnesium"], > * > .o3[src*="/magnesium"]) { --tint: #8E66FF; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/d3"], > * > .o3[src*="/d3"]) { --tint: #FFB81C; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/b12"], > * > .o3[src*="/b12"]) { --tint: #FF4FB0; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/lemon"], > * > .o3[src*="/lemon"]) { --tint: #FFE032; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/egg"], > * > .o3[src*="/egg"]) { --tint: #FFC76B; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/apple"], > * > .o3[src*="/apple"]) { --tint: #FF6B5E; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/bowl"], > * > .o3[src*="/bowl"]) { --tint: #6CCB5F; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/toast"], > * > .o3[src*="/toast"]) { --tint: #E8A04E; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/tea"], > * > .o3[src*="/tea"]) { --tint: #A991FF; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/avocado"], > * > .o3[src*="/avocado"]) { --tint: #7CC23F; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/fish"], > * > .o3[src*="/fish"]) { --tint: #FF8F78; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/chicken"], > * > .o3[src*="/chicken"]) { --tint: #F0A03C; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/potato"], > * > .o3[src*="/potato"]) { --tint: #D9A25E; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/pan"], > * > .o3[src*="/pan"]) { --tint: #F0503C; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/rice"], > * > .o3[src*="/rice"]) { --tint: #8E66FF; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/oats"], > * > .o3[src*="/oats"]) { --tint: #FF8FBE; }
+body.lt :is(.rec-card, .pill-row, .tray-elevated, .rec-open, #tab-protocol .text-center):has(> .o3[src*="/meatballs"], > * > .o3[src*="/meatballs"]) { --tint: #2FB9A6; }
+html body.lt :is(.rec-card, .pill-row:not(.is-done), .tray-elevated:has(> .o3, > * > .o3), #tab-protocol .text-center:has(> .o3)) { background: linear-gradient(255deg, color-mix(in srgb, var(--tint, #8E66FF) var(--mix-a), var(--key-base)) 0%, color-mix(in srgb, var(--tint, #8E66FF) var(--mix-b), var(--key-base)) 62%) !important; }
+.rec-card { box-shadow: inset 0 1.5px 0 var(--bd-key-top), 0 4px 0 -1px var(--bd-lip), 0 14px 18px -12px var(--bd-shade); }
+.rec-open { min-height: 108px; } .rec-open .o3 { width: 96px; height: 96px; filter: drop-shadow(0 2px 1px var(--bd-drop)) drop-shadow(0 10px 8px var(--bd-drop)); }
+
+.bd-num small, .bd-num b small { letter-spacing: 0; font-weight: 500; margin-inline-start: 3px; }
+.bd-iron .bd-num b { font-size: 42px; }
+.bd-clock b, .bd-lab-main b { font-weight: 600; letter-spacing: -.03em; }
+html body.lt :is(#donutCenterPct, #labsDonutLegend .tabular-nums) { font-weight: 600 !important; }
+html body.lt :is(#weeklySummaryCard .text-2xl, #allLabsSnapshotCards .text-xl) { font-weight: 700 !important; letter-spacing: -.04em; }
+@media (max-width: 899px) { html body.lt .hero-command-bg #heroCurrentMealTitle { font-size: 23px !important; } }
+@media (min-width: 900px) { .bd-iron .bd-num b { font-size: 62px; } .bd-dial .bd-clock { width: calc(100% + 24px); margin-inline: -12px; } .bd-clock b { font-size: 46px; } .bd-clock small { font-size: 16px; } }
+}
+@media screen { html body.lt #tab-protocol :is(.tray-elevated, .text-center):has(> .o3, > * > .o3) :is(.brand-text, [class*="text-[var(--brand"]) { color: var(--text-main) !important; } }
+@media screen { html body.lt #tab-protocol .tray-elevated:has(> .justify-between > .o3) { background: linear-gradient(105deg, color-mix(in srgb, var(--tint, #8E66FF) var(--mix-a), var(--key-base)) 0%, color-mix(in srgb, var(--tint, #8E66FF) var(--mix-b), var(--key-base)) 62%) !important; } }
