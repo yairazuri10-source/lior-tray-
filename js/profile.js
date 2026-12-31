@@ -176,6 +176,7 @@ window.LT_PROFILE = {
   recipes: [
     {
       id: 'rec_1',
+      art: 'avocado',
       title: 'טוסט אבוקדו, ביצה רכה ולימון',
       cat: 'morning',
       catLabel: 'בוקר B12 (ללא חלב)',
@@ -192,6 +193,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_2',
+      art: 'pan',
       title: 'שקשוקה ביתית עדינה עם לחם כוסמין',
       cat: 'morning',
       catLabel: 'בוקר B12 (ללא חלב)',
@@ -208,6 +210,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_3',
+      art: 'oats',
       title: 'דייסת שיבולת שועל על מים, חמאת שקדים וקינמון',
       cat: 'morning',
       catLabel: 'בוקר B12 (ללא חלב)',
@@ -224,6 +227,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_4',
+      art: 'egg',
       title: 'חביתת ירק עם טחינה וסלט מלפפון',
       cat: 'morning',
       catLabel: 'בוקר B12 (ללא חלב)',
@@ -240,6 +244,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_5',
+      art: 'fish',
       title: 'פילה סלמון צרוב, בטטה ואבוקדו',
       cat: 'lunch',
       catLabel: 'צהריים D3+K2',
@@ -256,6 +261,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_6',
+      art: 'chicken',
       title: 'קערת חזה עוף, אורז יסמין וטחינה לימונית',
       cat: 'lunch',
       catLabel: 'צהריים D3+K2',
@@ -272,6 +278,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_7',
+      art: 'bowl',
       title: 'סלט ים תיכוני עם טונה, ביצה ואגוזי מלך',
       cat: 'lunch',
       catLabel: 'צהריים D3+K2',
@@ -288,6 +295,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_8',
+      art: 'meatballs',
       title: 'קציצות הודו עסיסיות עם קינואה ושמן זית',
       cat: 'lunch',
       catLabel: 'צהריים D3+K2',
@@ -304,6 +312,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_9',
+      art: 'rice',
       title: 'חזה עוף עדין עם אורז לבן וזוקיני מאודה',
       cat: 'dinner',
       catLabel: 'ערב קל (אבץ 22mg)',
@@ -320,6 +329,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_10',
+      art: 'potato',
       title: 'ביצה מקושקשת רכה עם תפוח אדמה אפוי',
       cat: 'dinner',
       catLabel: 'ערב קל (אבץ 22mg)',
@@ -336,6 +346,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_11',
+      art: 'fish',
       title: 'פילה דג לבן (אמנון/דניס) עם פירה בטטה',
       cat: 'dinner',
       catLabel: 'ערב קל (אבץ 22mg)',
@@ -352,6 +363,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_12',
+      art: 'toast',
       title: 'טוסט עדין עם ביצה קשה ורצועות מלפפון קלוף',
       cat: 'dinner',
       catLabel: 'ערב קל (אבץ 22mg)',
@@ -368,6 +380,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_13',
+      art: 'apple',
       title: 'תפוח פרוס עם 10 שקדים וחמאת שקדים',
       cat: 'snack',
       catLabel: 'ביניים וייצוב סוכר',
@@ -384,6 +397,7 @@ window.LT_PROFILE = {
     },
     {
       id: 'rec_14',
+      art: 'tea',
       title: 'חליטת קמומיל חמימה + 2 תמרים עם אגוז מלך',
       cat: 'snack',
       catLabel: 'לילה ומגנזיום',

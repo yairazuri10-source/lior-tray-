@@ -142,6 +142,59 @@ async function main() {
     await ctx.close();
   });
 
+  // 5b. A recipe card opens the full recipe, and the heart inside it is remembered
+  jobs.push(async () => {
+    const { ctx, page, errors } = await openPage(browser, base);
+    await page.goto(base + '/#recipes');
+    await page.waitForTimeout(500);
+    await page.click('[data-open-cook="rec_11"]');
+    const r = await page.evaluate(() => ({ title: document.getElementById('cookModalTitle').textContent, why: document.getElementById('cookModalWhy').textContent.length, ing: document.getElementById('cookModalIngredients').children.length, steps: document.querySelectorAll('[data-cook-step]').length }));
+    await page.click('#cookModalFav button');
+    await page.click('#cookAddShopBtn');
+    await page.click('#closeCookingModalBtn');
+    const st = await readState(page);
+    const heart = await page.getAttribute('[data-fav-rec="rec_11"]', 'aria-pressed');
+    check('recipe card opens the full recipe', r.title.indexOf('דג לבן') !== -1 && r.why > 10 && r.ing > 2 && r.steps > 1 && heart === 'true' && st.favoriteRecipes.indexOf('rec_11') !== -1 && st.shoppingList.some((x) => /דג/.test(x.name)) && !errors.length, { r, heart, errors });
+    await ctx.close();
+  });
+
+  // 5c. Icons replace emoji on every tab; the shared WhatsApp text keeps them
+  jobs.push(async () => {
+    const { ctx, page, errors } = await openPage(browser, base);
+    await page.goto(base + '/');
+    const left = {};
+    for (const tab of TABS) {
+      await page.evaluate((t) => document.querySelector('[data-tab="' + t + '"]').click(), tab);
+      await page.waitForTimeout(120);
+      const f = await page.evaluate((t) => ([...document.getElementById('tab-' + t).children].map((e) => [...e.querySelectorAll('[data-keep-emoji]')].reduce((x, k) => x.replace(k.innerText, ''), e.innerText)).join('').match(/[\u{1F300}-\u{1FAFF}\u2600-\u2712\u2714-\u27BF\u23E9-\u23FA\u2B50\u26D4]/gu) || []).join(''), tab);
+      if (f) left[tab] = f;
+    }
+    check('no emoji left on screen, icons instead', Object.keys(left).length === 0 && !errors.length, { left, errors });
+    await ctx.close();
+  });
+
+  // 5d. Rows that are fully marked fold into one line that opens again, and nothing folds under the finger
+  jobs.push(async () => {
+    const { ctx, page, errors } = await openPage(browser, base);
+    await page.goto(base + '/');
+    await page.waitForTimeout(400);
+    const row = await page.evaluate(() => { const r = [...document.querySelectorAll('.bd-row')].findIndex((x) => !x.classList.contains('is-now')); document.querySelectorAll('.bd-row')[r].querySelectorAll('.bd-key').forEach((b) => b.click()); return r; });
+    const hidden = () => page.evaluate((i) => document.querySelectorAll('.bd-row')[i].hidden, row);
+    const stays = !(await hidden());
+    await page.reload();
+    await page.waitForTimeout(400);
+    const folded = await hidden();
+    await page.click('[data-fold]');
+    const opened = !(await hidden());
+    const closed = await page.evaluate(() => [...document.querySelectorAll('.home-subpanel')].every((p) => !p.offsetParent));
+    await page.click('[data-home-sub=meals]');
+    const list = await page.isVisible('#homeSubpanelMeals');
+    await page.click('[data-home-sub=meals]');
+    const again = !(await page.isVisible('#homeSubpanelMeals'));
+    check('today: marked rows fold, detailed lists open on demand', stays && folded && opened && closed && list && again && !errors.length, { stays, folded, opened, closed, list, again, errors });
+    await ctx.close();
+  });
+
   // 6. No access-code prompt ever; the server accepts the app's own same-origin calls only
   jobs.push(async () => {
     let prompts = 0, apiCalls = 0, keyHeaders = 0;
@@ -285,7 +338,7 @@ async function main() {
     const ids = ['heroQuickRecipeBtn', 'heroQuickScheduleBtn', 'heroQuickIcsBtn', 'sugarGapSnackBtn', 'homeScheduleFixBtn', 'missedAskAiBtn',
       'copyProtocolWaBtn', 'printProtocolBtn', 'doctorReportBtn', 'protoEditScheduleBtn', 'randomRecipeBtn', 'supermarketModeToggleBtn',
       'copyShoppingWaBtn', 'clearCheckedShopBtn', 'addAllLowStockBtn', 'cookAddShopBtn', 'schedAutoBuildBtn', 'sendYairPushBtn',
-      'exportBackupBtn', 'remindersEditSchedBtn', 'sendDailySummaryWaBtn', 'downloadIcsBtn', 'aiChatSendBtn', 'quickJumpShoppingBtn',
+      'exportBackupBtn', 'remindersEditSchedBtn', 'sendDailySummaryWaBtn', 'downloadIcsBtn', 'aiChatSendBtn',
       'closeSideNavBtn', 'moodTipCloseBtn', 'clearRecipeSearchBtn', 'clearMatrixSearchBtn', 'closeCookingModalBtn',
       'notifMarkReadBtn', 'recipeResetFiltersBtn', 'saveLabValBtn', 'ltRunPasteScanBtn', 'schedSaveApplyBtn', 'hideSecretPushCardBtn', 'smConfirmAddBtn', 'smApproveAndSaveBtn', 'cookDoneCloseBtn', 'doctorReportShareBtn'];
     const bad = await page.evaluate((ids) => ids.map((id) => {

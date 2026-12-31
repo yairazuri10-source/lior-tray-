@@ -10,13 +10,14 @@ try {
   // Offline on first install: push will attach on the next update.
 }
 
-const CACHE = 'lior-tray-shell-v11';
+const CACHE = 'lior-tray-shell-v12';
 const SHELL = [
   '/',
   '/index.html',
   '/css/app.css',
   '/css/board.css',
   '/js/profile.js',
+  '/js/icons.js',
   '/js/motion.js',
   '/js/board.js',
   '/js/app.js',
@@ -26,6 +27,14 @@ const SHELL = [
   '/icons/icon-512.png',
   '/icons/apple-touch-icon.png',
   '/img/3d/iron.webp',
+  '/img/3d/avocado.webp',
+  '/img/3d/fish.webp',
+  '/img/3d/chicken.webp',
+  '/img/3d/potato.webp',
+  '/img/3d/pan.webp',
+  '/img/3d/rice.webp',
+  '/img/3d/oats.webp',
+  '/img/3d/meatballs.webp',
   '/img/3d/probiotic.webp',
   '/img/3d/magnesium.webp',
   '/img/3d/zinc.webp',
