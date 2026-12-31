@@ -40,8 +40,8 @@ async function openPage(browser, base, opts) {
     await page.addInitScript((a) => {
       if (sessionStorage.getItem('seeded')) return;
       sessionStorage.setItem('seeded', '1');
-      localStorage.setItem(a.key, JSON.stringify(Object.assign({ trackingResetAt: 8e12 }, a.seed)));
-    }, { key: KEY, seed: typeof opts.seed === 'function' ? opts.seed() : opts.seed });
+      localStorage.setItem(a.key, JSON.stringify(Object.assign(a.oldVersion ? {} : { trackingResetAt: 8e12 }, a.seed)));
+    }, { key: KEY, oldVersion: !!opts.oldVersion, seed: typeof opts.seed === 'function' ? opts.seed() : opts.seed });
   }
   return { ctx, page, errors };
 }
@@ -198,8 +198,8 @@ async function main() {
   // 5e. Tracking started over once: trial marks are gone everywhere, later marks and all settings stay
   jobs.push(async () => {
     const day = (key, on) => ({ dateKey: key, checkedSupplements: on ? { supp_iron: true, supp_zinc: true } : {}, checkedMeals: on ? { st_iron: true } : {}, b12Halves: { morning: false, noon: false }, waterCount: on ? 6 : 0, mood: on ? 'great' : null });
-    const old = () => { const days = {}; const t = appNow().getDay(); for (let i = 0; i < 7; i++) days[i] = day(daysAgo(t - i), i === t); return { trackingResetAt: 0, days, waterGoal: 12, bestStreak: 5, favoriteRecipes: ['rec_1'], completedDates: { [daysAgo(0)]: 6 }, history: { '2026-12-10': { pills: 1, checked: ['supp_iron'] } }, pillInventory: { supp_iron: 40, supp_zinc: 47 } }; };
-    const { ctx, page, errors } = await openPage(browser, base, { seed: old });
+    const old = () => { const days = {}; const t = appNow().getDay(); for (let i = 0; i < 7; i++) days[i] = day(daysAgo(t - i), i === t); return { days, waterGoal: 12, bestStreak: 5, favoriteRecipes: ['rec_1'], completedDates: { [daysAgo(0)]: 6 }, history: { '2026-12-10': { pills: 1, checked: ['supp_iron'] } }, pillInventory: { supp_iron: 40, supp_zinc: 47 } }; };
+    const { ctx, page, errors } = await openPage(browser, base, { seed: old, oldVersion: true });
     await page.goto(base + '/');
     await page.waitForTimeout(500);
     const a = await readState(page), t = appNow().getDay();

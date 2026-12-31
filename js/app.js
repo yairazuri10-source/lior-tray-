@@ -551,7 +551,7 @@
 
   /* Tracking started over at this moment: everything marked before it was a trial run, not a real record.
      Settings, hours, blood tests, chat and the shopping list are kept. The settings screen can start over again later. */
-  var TRACKING_START = Date.parse('2026-12-31T15:44:00Z');
+  var TRACKING_START = Date.parse('2026-12-31T15:53:00Z');
   function restartTracking(st, at) {
     if ((st.trackingResetAt || 0) >= at) return false;
     var stamps = st.editStamps || {}, inv = st.pillInventory || {}, day0 = getIsraelTimeInfo(new Date(at)).dateKey;
@@ -642,6 +642,7 @@
       if (parsed && typeof parsed === 'object') {
         var def = buildDefaultState();
         state = Object.assign(def, parsed);
+        state.trackingResetAt = parsed.trackingResetAt || 0; // never the default: a missing value means "not restarted yet"
         if (!state.days) state.days = def.days;
         for (var i = 0; i < 7; i++) {
           if (!state.days[i]) state.days[i] = createEmptyDay();
