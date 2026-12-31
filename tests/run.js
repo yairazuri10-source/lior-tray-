@@ -34,13 +34,13 @@ async function openPage(browser, base, opts) {
   if (process.env.AT && !opts.ownClock) await page.clock.install({ time: Date.now() });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('dialog', (d) => (opts.onDialog ? opts.onDialog(d) : d.dismiss()));
+  page.on('dialog', (d) => (opts.onDialog ? opts.onDialog(d) : /לסמן בכל זאת/.test(d.message()) ? d.accept() : d.dismiss()));
   if (opts.onboarded !== false) await page.addInitScript(() => { try { localStorage.setItem('lior_tray_onboarded', '1'); } catch (e) {} });
   if (opts.seed) {
     await page.addInitScript((a) => {
       if (sessionStorage.getItem('seeded')) return;
       sessionStorage.setItem('seeded', '1');
-      localStorage.setItem(a.key, JSON.stringify(a.seed));
+      localStorage.setItem(a.key, JSON.stringify(Object.assign({ trackingResetAt: 8e12 }, a.seed)));
     }, { key: KEY, seed: typeof opts.seed === 'function' ? opts.seed() : opts.seed });
   }
   return { ctx, page, errors };
@@ -192,6 +192,46 @@ async function main() {
     await page.click('[data-home-sub=meals]');
     const again = !(await page.isVisible('#homeSubpanelMeals'));
     check('today: marked rows fold, detailed lists open on demand', stays && folded && opened && closed && list && again && !errors.length, { stays, folded, opened, closed, list, again, errors });
+    await ctx.close();
+  });
+
+  // 5e. Tracking started over once: trial marks are gone everywhere, later marks and all settings stay
+  jobs.push(async () => {
+    const day = (key, on) => ({ dateKey: key, checkedSupplements: on ? { supp_iron: true, supp_zinc: true } : {}, checkedMeals: on ? { st_iron: true } : {}, b12Halves: { morning: false, noon: false }, waterCount: on ? 6 : 0, mood: on ? 'great' : null });
+    const old = () => { const days = {}; const t = appNow().getDay(); for (let i = 0; i < 7; i++) days[i] = day(daysAgo(t - i), i === t); return { trackingResetAt: 0, days, waterGoal: 12, bestStreak: 5, favoriteRecipes: ['rec_1'], completedDates: { [daysAgo(0)]: 6 }, history: { '2026-12-10': { pills: 1, checked: ['supp_iron'] } }, pillInventory: { supp_iron: 40, supp_zinc: 47 } }; };
+    const { ctx, page, errors } = await openPage(browser, base, { seed: old });
+    await page.goto(base + '/');
+    await page.waitForTimeout(500);
+    const a = await readState(page), t = appNow().getDay();
+    const clean = !Object.keys(a.days[t].checkedSupplements).length && !a.days[t].waterCount && !a.days[t].mood && !a.bestStreak && !a.favoriteRecipes.length && !Object.keys(a.completedDates).length && !Object.keys(a.history).length;
+    const kept = a.waterGoal === 12 && a.pillInventory.supp_iron === 42 && a.pillInventory.supp_zinc === 48;
+    await page.click('[data-item=supp_iron]');
+    const small = await page.textContent('[data-item=supp_iron] small');
+    await page.reload();
+    await page.waitForTimeout(500);
+    const after = (await readState(page)).days[t].checkedSupplements.supp_iron === true;
+    // A phone that still holds the old marks, plus one made after the restart.
+    const merged = await page.evaluate(([o, i]) => { const k = o.days[i].dateKey, cur = JSON.parse(localStorage.getItem('lior_tray_v9_clean_full')); o.editStamps = { [JSON.stringify(['day', k, 'checkedSupplements', 'supp_zinc'])]: cur.trackingResetAt + 1000 }; return window.__mergeStates(o, cur); }, [old(), t]);
+    const m = merged.days[t];
+    check('tracking restarts clean on every device, settings stay', clean && kept && /\d\d:\d\d/.test(small) && after && m.checkedSupplements.supp_iron && m.checkedSupplements.supp_zinc && !m.checkedMeals.st_iron && !m.waterCount && !merged.bestStreak && !errors.length, { clean, kept, small, after, m, errors });
+    await ctx.close();
+  });
+
+  // 5f. An hour that is still far ahead is marked only after a yes
+  jobs.push(async () => {
+    const asked = [];
+    const { ctx, page, errors } = await openPage(browser, base, { ownClock: true, onDialog: (d) => { asked.push(d.message()); return asked.length === 1 ? d.dismiss() : d.accept(); } });
+    await page.clock.install({ time: new Date('2027-01-05T09:00:00+02:00') });
+    await page.goto(base + '/');
+    await page.waitForTimeout(400);
+    const pills = async () => { const s = await readState(page); return Object.keys(s.days[s.selectedDayIndex].checkedSupplements).filter((k) => s.days[s.selectedDayIndex].checkedSupplements[k]).join(); };
+    await page.click('[data-item=supp_iron]');
+    const a = await pills();
+    await page.click('[data-item=supp_magnesium]');
+    const b = await pills();
+    await page.click('[data-item=supp_magnesium]');
+    const c = await pills();
+    check('a far-ahead hour asks before marking', a === 'supp_iron' && b === a && /supp_magnesium/.test(c) && asked.length === 2 && !errors.length, { a, b, c, asked, errors });
     await ctx.close();
   });
 
