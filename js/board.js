@@ -14,8 +14,8 @@
     '</defs></svg>';
   var ART = { supp_iron: 'iron', supp_probiotic: 'probiotic', supp_d3: 'd3', supp_zinc: 'zinc', supp_magnesium: 'magnesium' };
   function art(name, cls) { return '<img class="' + cls + '" src="/img/3d/' + name + '.webp" alt="" width="384" height="384" decoding="async">'; }
-  function pillSvg(id) { return art(ART[id] || 'b12', 'bd-pill'); }
-  function halfSvg(top) { return art(top ? 'b12a' : 'b12b', 'bd-pill'); }
+  var FOOD = { st_iron: 'lemon', st_breakfast: 'egg', st_snack: 'apple', st_lunch: 'bowl', st_dinner: 'toast', st_night: 'tea' };
+  function itemArt(it) { return art(it.kind === 'half' ? (it.id === 'noon' ? 'b12b' : 'b12a') : it.kind === 'meal' ? FOOD[it.id] || 'bowl' : ART[it.id] || 'b12', 'bd-pill'); }
   function ring(pct, color) {
     return '<span class="ring3d" style="--p:' + Math.max(0, Math.min(100, pct)) + (color ? ';--ring:' + esc(color) : '') + '" aria-hidden="true"><i></i><i class="lit"></i><i class="cap"></i></span>';
   }
@@ -30,18 +30,14 @@
   ];
 
   function skeleton(d) {
-    var cells = d.pills.map(function (p) {
-      var label = '<span class="bd-cell-name">' + esc(p.name) + '</span><span class="bd-cell-meta" data-meta></span>';
-      if (p.half) {
-        return '<div class="bd-cell bd-cell-split" data-cell="' + esc(p.id) + '"><div class="bd-halves">' +
-          '<button type="button" class="bd-well" data-half="morning">' + halfSvg(true) + CHECK + '</button>' +
-          '<button type="button" class="bd-well" data-half="noon">' + halfSvg(false) + CHECK + '</button></div>' + label + '</div>';
-      }
-      return '<div class="bd-cell" data-cell="' + esc(p.id) + '"><button type="button" class="bd-well" data-pill="' + esc(p.id) + '">' + pillSvg(p.id) + CHECK + '</button>' + label + '</div>';
+    var rows = d.rows.map(function (r, i) {
+      return '<li class="bd-row" data-row="' + i + '"><p class="bd-when"><time></time><span data-now>עכשיו</span></p><div class="bd-pair">' + r.items.map(function (it) {
+        return '<button type="button" class="bd-key" data-kind="' + it.kind + '" data-item="' + esc(it.id) + '">' + itemArt(it) + '<span class="bd-key-txt"><b>' + esc(it.name) + '</b><small></small></span>' + CHECK + '</button>';
+      }).join('') + '</div></li>';
     }).join('');
 
     return DEFS +
-      '<section class="bd-tile bd-tray" aria-label="מגש הכדורים"><header class="bd-head"><h3 data-tray-title></h3><p class="bd-num"><b class="num" data-tray-count></b></p></header><div class="bd-cells">' + cells + '</div></section>' +
+      '<section class="bd-tile bd-tray" aria-label="כדורים ואוכל"><header class="bd-head"><h3 data-tray-title></h3><p class="bd-num"><b class="num" data-tray-count></b></p></header><ol class="bd-rows">' + rows + '</ol></section>' +
 
       '<section class="bd-tile bd-water" aria-label="שתייה"><button type="button" id="boardWaterBtn" class="bd-hit" aria-label="הוספת כוס מים"></button>' +
         '<h3>מים</h3><p class="bd-num" id="kpiWaterVal"></p>' +
@@ -108,21 +104,20 @@
 
   function update(root, d) {
     function q(s) { return root.querySelector(s); }
-    q('[data-tray-title]').textContent = d.isToday ? 'הכדורים של היום' : 'הכדורים של ' + d.dayLabel;
-    var done = d.pills.filter(function (p) { return p.done; }).length;
-    setHtml(q('[data-tray-count]'), done + '<small>/' + d.pills.length + '</small>');
-
-    d.pills.forEach(function (p) {
-      var cell = root.querySelector('[data-cell="' + p.id + '"]');
-      if (!cell) return;
-      cell.classList.toggle('is-done', p.done);
-      cell.classList.toggle('is-missed', p.missed && !p.done);
-      cell.querySelector('[data-meta]').textContent = p.done ? 'נלקח' : (p.missed ? 'פוספס ' : '') + p.time;
-      cell.querySelectorAll('.bd-well').forEach(function (b) {
-        var h = b.getAttribute('data-half'), on = h ? !!p.half[h] : p.done;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.setAttribute('aria-label', (on ? 'ביטול סימון: ' : 'סימון שנלקח: ') + p.name + (h ? (h === 'morning' ? ', חצי בוקר' : ', חצי צהריים') : ''));
+    q('[data-tray-title]').textContent = d.isToday ? 'כדורים ואוכל' : 'כדורים ואוכל, ' + d.dayLabel;
+    setHtml(q('[data-tray-count]'), d.done + '<small>/' + d.total + '</small>');
+    d.rows.forEach(function (r, i) {
+      var row = q('[data-row="' + i + '"]');
+      row.classList.toggle('is-now', r.now);
+      row.querySelector('time').textContent = r.time;
+      r.items.forEach(function (it, n) {
+        var b = row.querySelectorAll('.bd-key')[n], sub = it.done ? 'סומן' : it.missed ? 'פוספס' : it.kind === 'meal' ? 'אוכל' : 'כדור';
+        if (it.kind === 'meal' && it.id === 'st_iron' && sub === 'אוכל') sub = 'שתייה';
+        b.classList.toggle('on', it.done);
+        b.classList.toggle('is-missed', it.missed && !it.done);
+        b.querySelector('small').textContent = sub;
+        b.setAttribute('aria-pressed', it.done ? 'true' : 'false');
+        b.setAttribute('aria-label', it.full + ', ' + r.time + (it.done ? ', סומן' : it.missed ? ', פוספס. לחיצה מסמנת' : '. לחיצה מסמנת'));
       });
     });
 
@@ -163,9 +158,10 @@
 
   window.LTBoard = {
     ring: ring,
+    FOOD: FOOD,
     render: function (root, d, on) {
       if (!root) return;
-      var sig = d.pills.map(function (p) { return p.id + '|' + p.name; }).join();
+      var sig = d.rows.map(function (r) { return r.items.map(function (it) { return it.kind + it.id + '|' + it.name; }).join('+'); }).join();
       if (root.__sig !== sig) {
         root.innerHTML = skeleton(d);
         root.__sig = sig;
@@ -173,8 +169,7 @@
           var b = ev.target.closest('button');
           if (!b) return;
           var h = root.__on;
-          if (b.hasAttribute('data-pill')) h.pill(b.getAttribute('data-pill'));
-          else if (b.hasAttribute('data-half')) h.half(b.getAttribute('data-half'));
+          if (b.hasAttribute('data-item')) h.item(b.getAttribute('data-kind'), b.getAttribute('data-item'));
           else if (b.id === 'boardWaterBtn') h.water(1);
           else if (b.id === 'boardWaterMinus') h.water(-1);
           else if (b.id === 'boardDialBtn') h.schedule();

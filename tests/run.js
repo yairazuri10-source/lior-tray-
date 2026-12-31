@@ -1,3 +1,4 @@
+process.env.TZ = 'Asia/Jerusalem';
 /* End-to-end checks for LIOR TRAY. Run with `npm test`.
    Starts a static server, drives the app in Chromium (phone + desktop, light + dark),
    and exits with code 1 if any check fails. External hosts are blocked so runs are deterministic. */
@@ -12,12 +13,25 @@ function check(name, ok, extra) {
   if (!ok) failures++;
 }
 
+// AT=2026-12-31T01:30:00+02:00 runs the whole suite as if it were that moment (used for the hours around midnight).
+// Only this file sees the shifted clock; Playwright keeps the real one.
+const RealDate = global.Date;
+const shift = process.env.AT ? RealDate.parse(process.env.AT) - RealDate.now() : 0;
+const Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + shift); } static now() { return RealDate.now() + shift; } };
+
+// Everything runs on Israel time, like the app. The app's day starts at 05:00, so before that it is still "yesterday".
+const appNow = () => { const d = new Date(); return new Date(d.getTime() - (d.getHours() < 5 ? 864e5 : 0)); };
+const dateKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const daysAgo = (n) => dateKey(new Date(appNow().getTime() - n * 864e5));
+
 async function openPage(browser, base, opts) {
   opts = opts || {};
   const device = opts.desktop ? { viewport: { width: 1280, height: 850 } } : devices[opts.device || 'iPhone 13'];
-  const ctx = await browser.newContext(Object.assign({}, device, { colorScheme: opts.theme || 'light', serviceWorkers: opts.sw ? 'allow' : 'block' }));
+  const ctx = await browser.newContext(Object.assign({}, device, { timezoneId: 'Asia/Jerusalem', colorScheme: opts.theme || 'light', serviceWorkers: opts.sw ? 'allow' : 'block' }));
   await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
   const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
+  if (process.env.AT && !opts.ownClock) await page.clock.install({ time: Date.now() });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('dialog', (d) => (opts.onDialog ? opts.onDialog(d) : d.dismiss()));
@@ -67,7 +81,7 @@ async function main() {
     await page.evaluate(() => document.querySelector('[data-pill-toggle="supp_d3"]').click());
     await page.waitForTimeout(200);
     const after = await inv();
-    await page.evaluate(() => document.querySelector('[data-pill-toggle="supp_d3"]').click());
+    await page.evaluate(() => document.querySelector('.toast-undo-btn').click());
     await page.waitForTimeout(200);
     const restored = await inv();
     check('pill check consumes and restores inventory', after === before - 1 && restored === before && !errors.length, { before, after, restored, errors });
@@ -90,19 +104,19 @@ async function main() {
 
   // 4. A stale day is archived to history and today starts empty
   jobs.push(async () => {
-    const old = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const old = daysAgo(7);
     const { ctx, page } = await openPage(browser, base, {
       seed: () => {
         const days = {};
         for (let i = 0; i < 7; i++) days[i] = { checkedSupplements: {}, checkedMeals: {}, waterCount: 0 };
-        days[new Date().getDay()] = { dateKey: new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10), checkedSupplements: { supp_iron: true }, checkedMeals: {}, waterCount: 3 };
+        days[appNow().getDay()] = { dateKey: daysAgo(7), checkedSupplements: { supp_iron: true }, checkedMeals: {}, waterCount: 3 };
         return { days };
       },
     });
     await page.goto(base + '/');
     await page.waitForTimeout(1200);
     const st = await readState(page);
-    const today = new Date().getDay();
+    const today = appNow().getDay();
     check('day rollover archives to history', st.history && st.history[old] && st.history[old].pills === 1 && Object.keys(st.days[today].checkedSupplements).length === 0, { history: st.history, today: st.days[today] });
     await ctx.close();
   });
@@ -149,7 +163,7 @@ async function main() {
 
   // 6b. Header on phones shows all five actions inside the screen
   for (const dev of ['iPhone SE', 'iPhone 13']) jobs.push(async () => {
-    const ctx = await browser.newContext(Object.assign({}, devices[dev], { serviceWorkers: 'block' }));
+    const ctx = await browser.newContext(Object.assign({}, devices[dev], { timezoneId: 'Asia/Jerusalem', serviceWorkers: 'block' }));
     await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
     const page = await ctx.newPage();
     await page.addInitScript(() => localStorage.setItem('lior_tray_onboarded', '1'));
@@ -205,7 +219,7 @@ async function main() {
     await page.goto(base + '/?take=supp_zinc#today');
     await page.waitForTimeout(1000);
     const st = await readState(page);
-    const marked = st.days[new Date().getDay()].checkedSupplements.supp_zinc === true;
+    const marked = st.days[appNow().getDay()].checkedSupplements.supp_zinc === true;
     const cleaned = await page.evaluate(() => location.search === '');
     check('deep link ?take marks the pill and cleans the URL', marked && cleaned && !errors.length, { marked, cleaned, errors });
     await ctx.close();
@@ -328,8 +342,7 @@ async function main() {
       seed: () => {
         const history = {};
         for (let i = 1; i <= 6; i++) {
-          const d = new Date(Date.now() - i * 864e5);
-          const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+          const k = daysAgo(i);
           history[k] = { pills: 2, meals: 0, water: 0, mood: null, symptoms: [], checked: ['supp_iron', 'supp_b12'] };
         }
         return { history };
@@ -390,17 +403,18 @@ async function main() {
   jobs.push(async () => {
     const { ctx, page, errors } = await openPage(browser, base, { seed: { pillInventory: { supp_d3: 55 } } });
     const posts = [];
-    let n = 0;
-    await ctx.route('**/api/sync', async (route) => {
+    let n = 0, sent = false;
+    await ctx.route('**/api/sync*', async (route) => {
       const req = route.request();
       if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, payload: null, updatedAt: null }) });
       n++;
       const body = JSON.parse(req.postData() || '{}');
       posts.push(body);
-      if (n === 1) {
+      if (!sent && todayOf(JSON.parse(body.payload.mainStateRaw)).checkedSupplements.supp_iron) {
+        sent = true;
         const local = JSON.parse(body.payload.mainStateRaw);
         const remote = JSON.parse(JSON.stringify(local));
-        const day = remote.days[new Date().getDay()];
+        const day = remote.days[appNow().getDay()];
         day.checkedSupplements = { supp_b12: true };
         day.waterCount = 2;
         return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ ok: false, conflict: true, payload: { mainStateRaw: JSON.stringify(remote) }, updatedAt: '2030-01-01T00:00:00.000Z' }) });
@@ -412,9 +426,9 @@ async function main() {
     await page.evaluate(() => document.querySelector('[data-pill-toggle="supp_iron"]').click());
     await page.waitForTimeout(2500);
     const st = await readState(page);
-    const day = st.days[new Date().getDay()];
+    const day = st.days[appNow().getDay()];
     const last = posts[posts.length - 1];
-    const lastDay = JSON.parse(last.payload.mainStateRaw).days[new Date().getDay()];
+    const lastDay = JSON.parse(last.payload.mainStateRaw).days[appNow().getDay()];
     check('sync conflict keeps both devices\' changes', posts.length >= 2 && day.checkedSupplements.supp_iron && day.checkedSupplements.supp_b12 && lastDay.checkedSupplements.supp_iron && lastDay.checkedSupplements.supp_b12 && !errors.length, { posts: posts.length, day: day.checkedSupplements, lastDay: lastDay.checkedSupplements, errors });
     await ctx.close();
   });
@@ -424,14 +438,18 @@ async function main() {
     const { ctx, page, errors } = await openPage(browser, base, { seed: { pillInventory: { supp_iron: 45, supp_b12: 52 } } });
     await page.goto(base + '/');
     await page.waitForTimeout(700);
-    const day = async () => { const st = await readState(page); return { d: st.days[new Date().getDay()], inv: st.pillInventory }; };
+    const day = async () => { const st = await readState(page); return { d: st.days[appNow().getDay()], inv: st.pillInventory }; };
     const tap = async (sel) => { await page.click(sel); await page.waitForTimeout(150); return day(); };
-    const on = await tap('[data-pill="supp_iron"]');
-    const off = await tap('[data-pill="supp_iron"]');
+    const on = await tap('[data-item="supp_iron"]');
+    const again = await tap('[data-item="supp_iron"]'); // an accidental double tap keeps the mark
+    await page.waitForTimeout(950);
+    const still = await tap('[data-item="supp_iron"]'); // a later tap only offers to undo
+    const off = await tap('.toast-undo-btn');
+    check('a marked item is never removed by a tap alone', again.d.checkedSupplements.supp_iron && still.d.checkedSupplements.supp_iron && still.inv.supp_iron === 44, { again: again.inv, still: still.inv });
     check('board pill updates stock and can be undone', on.d.checkedSupplements.supp_iron && on.inv.supp_iron === 44 && !off.d.checkedSupplements.supp_iron && off.inv.supp_iron === 45, { on: on.inv, off: off.inv });
-    const h1 = await tap('[data-half="morning"]');
-    const h2 = await tap('[data-half="noon"]');
-    const h3 = await tap('[data-half="noon"]');
+    const h1 = await tap('[data-item="morning"]');
+    const h2 = await tap('[data-item="noon"]');
+    const h3 = await tap('.toast-undo-btn');
     check('B12 counts as taken and uses stock only after both halves', !h1.d.checkedSupplements.supp_b12 && h1.inv.supp_b12 === 52 && h2.d.checkedSupplements.supp_b12 && h2.inv.supp_b12 === 51 && !h3.d.checkedSupplements.supp_b12 && h3.inv.supp_b12 === 52, { h1: h1.inv, h2: h2.inv, h3: h3.inv });
     const w1 = await tap('#boardWaterBtn');
     const w0 = await tap('#boardWaterMinus');
@@ -461,7 +479,8 @@ async function main() {
           // solid stops of the tile fill (translucent glows are skipped)
           const stops = (getComputedStyle(t).backgroundImage.match(/rgb\([^)]+\)/g) || []).map(nums);
           if (box.left < 0 || box.right > innerWidth + 0.5) out.push(t.className + ' off screen');
-          t.querySelectorAll('h3, b, small, th, .bd-note, .bd-cell-name, .bd-cell-meta').forEach((e) => {
+          t.querySelectorAll('.bd-key').forEach((k) => { const x = k.getBoundingClientRect(), y = k.querySelector('b').getBoundingClientRect(); const g = document.createRange(); g.selectNodeContents(k.querySelector('b')); const w = g.getBoundingClientRect(); if (w.left < x.left - .5 || w.right > x.right + .5 || y.height > 44) bad.push('key text ' + k.innerText); });
+          t.querySelectorAll('h3, b, small, th, .bd-note, time, .bd-when span').forEach((e) => {
             if (!e.textContent.trim() || !e.getClientRects().length) return;
             const range = document.createRange(); range.selectNodeContents(e);
             const q = range.getBoundingClientRect();
@@ -503,8 +522,255 @@ async function main() {
     await ctx.close();
   });
 
-  const next = async () => { while (jobs.length) await jobs.shift()(); };
-  await Promise.all([next(), next(), next(), next()]);
+
+  // 23. Cloud sync never takes a mark away. A tiny fake cloud with adjustable delays, shared by the devices.
+  const fakeCloud = (first) => {
+    const c = { row: first ? { payload: { mainStateRaw: JSON.stringify(first) }, updatedAt: '2026-01-01T00:00:00.000Z' } : null, n: 0, getDelay: 0, postDelay: 0, down: false, posts: 0 };
+    c.main = () => JSON.parse(c.row.payload.mainStateRaw);
+    c.attach = (ctx) => ctx.route('**/api/sync*', async (route) => {
+      if (c.down) return route.abort();
+      const post = route.request().method() === 'POST', reply = (status, json) => route.fulfill({ status, json }).catch(() => {});
+      const seen = c.row; // the answer reflects the moment of the request, however late it arrives
+      if (!post) { await new Promise((r) => setTimeout(r, c.getDelay)); return reply(200, { ok: true, payload: seen && seen.payload, updatedAt: seen && seen.updatedAt }); }
+      c.posts++;
+      const body = JSON.parse(route.request().postData());
+      if (c.row && body.baseUpdatedAt && c.row.updatedAt > body.baseUpdatedAt) return reply(409, { ok: false, conflict: true, payload: c.row.payload, updatedAt: c.row.updatedAt });
+      c.row = { payload: body.payload, updatedAt: '2026-06-01T00:00:' + String(++c.n).padStart(2, '0') + '.000Z' };
+      const at = c.row.updatedAt;
+      await new Promise((r) => setTimeout(r, c.postDelay));
+      return reply(200, { ok: true, updatedAt: at });
+    });
+    return c;
+  };
+  const device = async (cloud) => { const d = await openPage(browser, base, {}); await cloud.attach(d.ctx); await d.page.goto(base + '/'); return d; };
+  const press = (page, item) => page.evaluate((i) => document.querySelector('[data-item="' + i + '"]').click(), item);
+  const undo = (page) => page.evaluate(() => document.querySelector('.toast-undo-btn').click());
+  const todayOf = (st) => st.days[appNow().getDay()];
+  const shown = (page, item) => page.evaluate((i) => document.querySelector('[data-item="' + i + '"]').getAttribute('aria-pressed') === 'true', item);
+
+  jobs.push(async () => {
+    const cloud = fakeCloud({ waterGoal: 9 });
+    cloud.getDelay = 1500;
+    const { ctx, page, errors } = await device(cloud);
+    await page.waitForTimeout(500);
+    await press(page, 'supp_iron'); // while the first pull is still on its way
+    await page.waitForTimeout(3200);
+    const st = await readState(page);
+    check('a mark made while loading from the cloud stays', (await shown(page, 'supp_iron')) && todayOf(st).checkedSupplements.supp_iron && todayOf(cloud.main()).checkedSupplements.supp_iron && st.waterGoal === 9 && !errors.length, { day: todayOf(st), errors });
+    cloud.postDelay = 1200;
+    await press(page, 'st_iron');
+    await page.waitForTimeout(1000);
+    await press(page, 'supp_probiotic'); // while the previous save is still on its way
+    await page.waitForTimeout(4200);
+    const c = todayOf(cloud.main());
+    check('a mark made during a save is saved too', c.checkedMeals.st_iron && c.checkedSupplements.supp_probiotic && (await shown(page, 'supp_probiotic')), c);
+    await ctx.close();
+  });
+
+  jobs.push(async () => {
+    const cloud = fakeCloud(null);
+    const a = await device(cloud);
+    await a.page.waitForTimeout(900);
+    cloud.down = true;
+    await press(a.page, 'supp_iron');
+    await a.page.waitForTimeout(900);
+    cloud.down = false;
+    const b = await device(cloud); // another phone saves something meanwhile
+    await b.page.waitForTimeout(700);
+    await press(b.page, 'supp_zinc');
+    await b.page.waitForTimeout(1200);
+    await a.page.reload();
+    await a.page.waitForTimeout(2000);
+    const c = todayOf(cloud.main());
+    check('an offline mark survives closing the app and reaches the cloud', c.checkedSupplements.supp_iron && c.checkedSupplements.supp_zinc && (await shown(a.page, 'supp_iron')) && (await shown(a.page, 'supp_zinc')), c);
+    // Undo on one phone wins over the older mark on the other, and does not come back.
+    await b.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await b.page.waitForTimeout(800);
+    await press(b.page, 'supp_iron');
+    await undo(b.page);
+    await b.page.waitForTimeout(100);
+    await press(a.page, 'supp_magnesium');
+    await a.page.waitForTimeout(2200);
+    await b.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await b.page.waitForTimeout(900);
+    const u = todayOf(cloud.main());
+    check('two phones: the latest action wins for each item', !u.checkedSupplements.supp_iron && u.checkedSupplements.supp_magnesium && u.checkedSupplements.supp_zinc && !(await shown(b.page, 'supp_iron')) && (await shown(b.page, 'supp_magnesium')) && !a.errors.length && !b.errors.length, u);
+    await a.ctx.close(); await b.ctx.close();
+  });
+
+  jobs.push(async () => {
+    const cloud = fakeCloud({ waterGoal: 9, shoppingList: [{ id: 'x1', name: 'אורז', cat: 'other', qty: 1 }] });
+    cloud.getDelay = 700;
+    const { ctx, page } = await openPage(browser, base, {});
+    await cloud.attach(ctx);
+    await page.goto(base + '/');
+    await page.waitForTimeout(300);
+    await press(page, 'supp_iron');
+    await page.waitForTimeout(2600);
+    const c = cloud.main();
+    check('a new phone never replaces the data in the cloud', c.waterGoal === 9 && c.shoppingList.length === 1 && todayOf(c).checkedSupplements.supp_iron, { goal: c.waterGoal, shop: c.shoppingList });
+    await ctx.close();
+  });
+
+  // 24. The right day: open since last night, and after midnight
+  jobs.push(async () => {
+    const { ctx, page, errors } = await openPage(browser, base, { ownClock: true });
+    await page.clock.install({ time: new Date('2026-12-29T21:00:00+02:00') });
+    await page.goto(base + '/');
+    await page.clock.runFor(1000);
+    await press(page, 'supp_iron');
+    await page.clock.setSystemTime(new Date('2026-12-30T00:30:00+02:00'));
+    await page.clock.runFor(21000);
+    await press(page, 'supp_magnesium');
+    await page.clock.runFor(1000);
+    const night = await readState(page);
+    check('a pill taken at 00:30 belongs to the evening before', night.days[2].checkedSupplements.supp_magnesium && night.days[2].checkedSupplements.supp_iron && !night.days[3].checkedSupplements.supp_magnesium, night.days[2]);
+    await page.clock.setSystemTime(new Date('2026-12-30T07:05:00+02:00'));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    const fresh = await shown(page, 'supp_iron');
+    await press(page, 'supp_iron');
+    await page.clock.runFor(1000);
+    const st = await readState(page);
+    check('left open overnight: the morning mark goes to today and yesterday is kept', !fresh && st.days[3].checkedSupplements.supp_iron && st.days[2].checkedSupplements.supp_iron && st.selectedDayIndex === 3 && !errors.length, { d2: st.days[2].checkedSupplements, d3: st.days[3].checkedSupplements, errors });
+    await ctx.close();
+  });
+
+  // 25. Pill and food side by side: each key marks exactly itself; the "now" button marks its whole row
+  jobs.push(async () => {
+    const { ctx, page, errors } = await openPage(browser, base, { ownClock: true });
+    await page.clock.install({ time: new Date('2026-12-30T08:40:00+02:00') });
+    await page.goto(base + '/');
+    await page.clock.runFor(1000);
+    const flat = async () => { const d = (await readState(page)).days[3]; return [].concat(Object.keys(d.checkedSupplements).filter((k) => d.checkedSupplements[k]), Object.keys(d.checkedMeals).filter((k) => d.checkedMeals[k]), Object.keys(d.b12Halves).filter((k) => d.b12Halves[k])).sort().join(); };
+    await page.click('#heroMarkCurrentMealBtn');
+    const hero = await flat();
+    check('"now" marks only its own row (half a B12 in the morning)', hero === 'morning,st_breakfast', hero);
+    await undo(page);
+    const none = await flat();
+    const items = await page.$$eval('.bd-key', (l) => l.map((b) => b.getAttribute('data-item')));
+    const wrong = [], so = [];
+    for (const it of items) {
+      await press(page, it); so.push(it);
+      const want = so.concat(so.includes('morning') && so.includes('noon') ? ['supp_b12'] : []).sort().join();
+      if ((await flat()) !== want) wrong.push([it, await flat()]);
+    }
+    const odd = await page.$$eval('.bd-pair', (l) => l.map((p) => [...p.children].map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; })).filter((k) => k.length < 2 || k.some((r) => Math.abs(r[0] - k[0][0]) > 5 || r[1] < 56)));
+    check('each pill and food key marks exactly itself, side by side', none === '' && items.length === 13 && !wrong.length && !odd.length && !errors.length, { none, items, wrong, odd, errors });
+    await ctx.close();
+  });
+
+  // 26. Every visible button on every tab does something, throws nothing, and is big enough for a finger
+  ['today', 'protocol', 'recipes', 'settings', 'matrix', 'reminders', 'assistant', 'config'].forEach((tab) => jobs.push(async () => {
+    const { ctx, page, errors } = await openPage(browser, base, { ownClock: true });
+    await page.goto(base + '/#' + tab);
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(async (tab) => {
+      const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+      let acted = 0;
+      window.print = () => { acted++; };
+      window.open = () => { acted++; return null; };
+      HTMLInputElement.prototype.click = function () { acted++; };
+      Element.prototype.scrollIntoView = () => { acted++; };
+      const back = () => document.querySelector('[data-tab="' + tab + '"]').click();
+      const keyOf = (e) => e.id || [...e.attributes].filter((a) => a.name.startsWith('data-')).map((a) => a.name + a.value).join() || e.className.slice(0, 40) + e.innerText;
+      const seen = new Set(), dead = [], small = [];
+      const root = document.getElementById('tab-' + tab);
+      const segs = [...root.querySelectorAll('[data-seg-target]')], opened = new Set();
+      for (let i = 0; i < 400; i++) {
+        const open = [...root.querySelectorAll('button')].filter((e) => e.offsetParent && !seen.has(keyOf(e)) && !(segs.includes(e) && !opened.has(e)));
+        const el = open.find((e) => !e.disabled);
+        if (!el && open.length && i < 380) { await wait(120); if (!open.some((e) => !e.disabled) && open.every((e) => e.id === 'boardWaterMinus')) open.forEach((e) => seen.add(keyOf(e))); continue; }
+        if (!el) { const seg = segs.find((e) => !opened.has(e)); if (!seg) break; opened.add(seg); seg.click(); await wait(40); continue; }
+        const k = keyOf(el), box = el.getBoundingClientRect(), on = el.matches('.active, .is-active, [aria-selected="true"], [aria-pressed="true"]');
+        seen.add(k);
+        if (box.height < 40) small.push(k.slice(0, 30) + ':' + Math.round(box.height));
+        let changes = 0;
+        const mo = new MutationObserver((l) => { changes += l.length; });
+        mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+        const before = acted + location.hash + (document.activeElement && document.activeElement.id);
+        el.click();
+        await wait(40);
+        mo.disconnect();
+        if (!changes && !on && before === acted + location.hash + (document.activeElement && document.activeElement.id)) dead.push(k.slice(0, 40));
+        document.querySelectorAll('[role="dialog"]').forEach((d) => { if (d.offsetParent) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+        if (location.hash !== '#' + tab) { back(); await wait(30); }
+      }
+      return { count: seen.size, dead, small };
+    }, tab);
+    check('every button works: ' + tab, r.count > 3 && !r.dead.length && !r.small.length && !errors.length, Object.assign(r, { errors }));
+    await ctx.close();
+  }));
+
+  // 27. Everything Lior enters is still there after a refresh, and a backup restores it
+  jobs.push(async () => {
+    const { ctx, page, errors } = await openPage(browser, base, { onDialog: (d) => d.accept() });
+    const go = async (tab, seg) => { await page.evaluate(([t, g]) => { document.querySelector('[data-tab="' + t + '"]').click(); if (g) document.querySelector('[data-seg-target="' + g + '"]').click(); }, [tab, seg]); await page.waitForTimeout(80); };
+    const click = (sel) => page.evaluate((x) => document.querySelector(x).click(), sel);
+    await page.goto(base + '/');
+    await page.waitForTimeout(600);
+    await press(page, 'supp_iron'); await press(page, 'st_iron');
+    await click('#boardWaterBtn'); await click('#boardWaterBtn');
+    await click('[data-board-mood="great"]');
+    await go('settings', 'metricsInventoryPanel');
+    await click('[data-inv-inc="supp_zinc"]');
+    await go('settings', 'metricsChartsPanel');
+    await page.evaluate(() => { document.getElementById('updateLabValInput').value = '33'; });
+    await click('#saveLabValBtn');
+    await go('recipes');
+    await page.evaluate(() => { document.getElementById('newShopItemInput').value = 'פריט בדיקה'; });
+    await click('#addShopItemBtn');
+    await go('config', 'configSchedulePanel');
+    await click('#schedWakePlusBtn');
+    await click('#schedSaveApplyBtn');
+    await page.waitForTimeout(300);
+    const pick = (st) => { const d = todayOf(st); return JSON.stringify([d.checkedSupplements.supp_iron, d.checkedMeals.st_iron, d.waterCount, d.mood, st.pillInventory, st.labCurrentValues.ferritin, st.shoppingList.map((x) => x.name), st.customSchedule]); };
+    const before = await readState(page);
+    await page.reload();
+    await page.waitForTimeout(700);
+    const after = await readState(page);
+    const d = todayOf(after);
+    const all = d.checkedSupplements.supp_iron && d.checkedMeals.st_iron && d.waterCount === 2 && d.mood === 'great' && after.pillInventory.supp_zinc === 51 && after.labCurrentValues.ferritin === 33 && after.shoppingList.some((x) => x.name === 'פריט בדיקה') && after.customSchedule.wakeTime !== '07:00';
+    check('everything entered survives a refresh', all && pick(before) === pick(after) && !errors.length, { after: pick(after), errors });
+    await page.evaluate(() => { localStorage.removeItem('lior_tray_v9_clean_full'); });
+    await page.reload();
+    await page.waitForTimeout(500);
+    await page.setInputFiles('#importBackupInput', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(after)) });
+    await page.waitForTimeout(500);
+    check('a backup file restores everything', pick(await readState(page)) === pick(after), pick(await readState(page)));
+    await ctx.close();
+  });
+
+  // 28. Reminders: a taken B12 half is not nagged about, and the open one is. No real push is sent.
+  jobs.push(async () => {
+    const vm = require('vm'), path = require('path'), file = path.join(__dirname, '..', 'api', 'cron.js');
+    const run = async (iso, day) => {
+      const sent = [], at = new Date(iso);
+      class FakeDate extends Date { constructor(...a) { if (a.length) super(...a); else super(at); } static now() { return +at; } }
+      const state = { days: { 3: Object.assign({ dateKey: '2026-12-30', checkedSupplements: {}, checkedMeals: { st_breakfast: true, st_snack: true, st_lunch: true, st_dinner: true } }, day) } };
+      const fakeFetch = async (url, o) => {
+        if (/onesignal/.test(url)) { sent.push(JSON.parse(o.body)); return { ok: true, status: 200, json: async () => ({}) }; }
+        return { ok: true, status: 200, json: async () => (/lior_main/.test(url) ? [{ id: 'lior_main', payload: { mainStateRaw: JSON.stringify(state) } }] : []) };
+      };
+      const mod = { exports: {} };
+      const env = { ONESIGNAL_REST_API_KEY: 'x', SUPABASE_URL: 'http://db.test', SUPABASE_ANON_KEY: 'x', SUPABASE_KEY: 'x' };
+      const req = (m) => (/security/.test(m) ? { applyCors: () => false, hasAppAccess: () => true, hasCronAccess: () => true, supabaseConfig: () => ({ url: 'http://db.test', key: 'x', headers: {} }) } : require(m));
+      vm.runInNewContext(require('fs').readFileSync(file, 'utf8'), { module: mod, require: req, process: { env }, fetch: fakeFetch, Date: FakeDate, Intl, console, URL, encodeURIComponent });
+      let out = null;
+      const res = { status() { return this; }, json(j) { out = j; return this; }, setHeader() {}, end() {} };
+      await mod.exports({ method: 'GET', query: {}, headers: {} }, res);
+      return { titles: sent.map((x) => x.headings.he).join(' | '), urls: sent.map((x) => x.url).join(' '), out };
+    };
+    const taken = { supp_iron: true, supp_probiotic: true, supp_d3: true };
+    const a = await run('2026-12-30T08:32:00+02:00', { checkedSupplements: { supp_iron: true }, b12Halves: { morning: false, noon: false } });
+    const b = await run('2026-12-30T08:32:00+02:00', { checkedSupplements: { supp_iron: true }, b12Halves: { morning: true, noon: false } });
+    const c = await run('2026-12-30T14:30:00+02:00', { checkedSupplements: taken, b12Halves: { morning: true, noon: false } });
+    check('reminders know the two halves of the B12', /½ B12 בוקר/.test(a.titles) && /supp_b12%3Amorning/.test(a.urls) && !/B12/.test(b.titles) && /½ B12 צהריים/.test(c.titles) && !/בוקר/.test(c.titles), { a, b, c });
+  });
+
+  // ONLY=text runs just the checks whose code mentions it. One crashed check never hides the others.
+  const todo = process.env.ONLY ? jobs.filter((j) => j.toString().includes(process.env.ONLY)) : jobs;
+  const next = async () => { while (todo.length) { const j = todo.shift(); try { await j(); } catch (e) { check('crashed: ' + ((j.toString().match(/check\('([^']+)/) || [])[1]), false, e.message.slice(0, 300)); } } };
+  await Promise.all(Array.from({ length: Math.max(4, Math.min(8, require('os').cpus().length)) }, next));
 
   await browser.close();
   server.close();

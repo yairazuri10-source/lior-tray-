@@ -40,7 +40,7 @@ static V hex(unsigned c) { auto f = [](F v) { v /= 255; return v <= .04045f ? v 
 struct M { int kind; V col; F rough, ior; bool see; F glow; };
 static const int NP = 6;
 static string scene; static F par; static int nparts = 1; static int sid = 0;
-static vector<string> names = {"iron","probiotic","magnesium","zinc","d3","b12","b12a","b12b","great","tired","lowSugar","nausea","glass","ring","bead","drop","bell","gear","bowl","shield","heart","flame","clock","check","tube","book"};
+static vector<string> names = {"iron","probiotic","magnesium","zinc","d3","b12","b12a","b12b","great","tired","lowSugar","nausea","glass","ring","bead","drop","bell","gear","bowl","shield","heart","flame","clock","check","tube","book","lemon","egg","apple","toast","tea"};
 
 static F capsule(V p, F &side) { p = ry(rz(p, .62f), -.42f); side = p.x; F a = capX(p, .5f, .4f), b = max(capX(p, .5f, .425f), -(p.x + .06f)); return smin(a, b, .012f); }
 static F halfCap(V p, bool top) { if (!top) p.y = -p.y; p = rx(p, top ? .3f : -.42f); p = rz(p, .1f); p.y += .56f; V q = p; q.y -= cl(q.y, 0, .74f); F o = len(q) - .5f; return smax(o, -p.y, .035f); }
@@ -93,6 +93,11 @@ static void parts(V p, F *d) {
     case 23: { V q = ry(rx(p, .1f), .3f); d[0] = smin(seg(q, V(-.58f, .0f, 0), V(-.16f, -.42f, 0), .2f), seg(q, V(-.16f, -.42f, 0), V(.62f, .5f, 0), .2f), .05f); break; }
     case 24: { V q = rz(p, -.42f); F r = h2(q.x, q.z); V b = q; b.y -= cl(b.y, -.62f, 5.f); F o = max(len(V(b.x, b.y, b.z)) - .32f, q.y - .92f); F i = len(V(b.x, b.y, b.z)) - .265f; F g = smax(o, -i, .03f); g = smin(g, h2(r - .32f, q.y - .9f) - .055f, .03f); d[0] = g; F lv = rz(V(q.x, q.y, q.z), .42f).y - .12f; d[1] = max(len(V(b.x, b.y, b.z)) - .28f, lv); break; }
     case 25: { V q = rx(ry(p, .55f), .12f); q = rz(q, -.08f); d[0] = max(max(box(q - V(.05f, 0, 0), V(.60f, .80f, .145f), .03f), -9.f), -9.f); F cv = min(box(q - V(0, 0, .19f), V(.68f, .88f, .045f), .04f), box(q - V(0, 0, -.19f), V(.68f, .88f, .045f), .04f)); cv = smin(cv, box(q - V(-.64f, 0, 0), V(.055f, .88f, .23f), .05f), .06f); d[1] = cv; F c1 = box(q - V(.02f, .12f, .25f), V(.09f, .28f, .05f), .035f), c2 = box(q - V(.02f, .12f, .25f), V(.28f, .09f, .05f), .035f); d[2] = smin(c1, c2, .03f); break; }
+    case 26: { V q = ry(rx(p, .22f), .38f); F e = (len(V(q.x * .86f, q.y, q.z + .1f)) - .78f) * .86f; e = smin(e, len(V(fabsf(q.x) - .88f, q.y, q.z + .1f)) - .1f, .16f); d[1] = smax(e, q.z - .26f, .05f); F a = atan2f(q.y, q.x), rr = h2(q.x * .86f, q.y); F w = 6.2831853f / 9, a2 = a - w * roundf(a / w); F sg = max(rr - .56f, (fabsf(a2) - w * .5f) * rr + .035f); d[0] = smax(max(sg, .07f - rr), fabsf(q.z - .25f) - .045f, .03f) * .9f; break; }
+    case 27: { V q = rx(p, 1.05f); F a = atan2f(q.z, q.x), r = h2(q.x, q.z); F R = .82f + .07f * sinf(3 * a + 1) + .05f * sinf(5 * a); F t = .11f - .05f * ss(.3f, .9f, r); d[1] = smax((r - R) * .8f, fabsf(q.y) - t, .13f) * .85f; V y(q.x + .05f, (q.y - .08f) * 1.35f, q.z - .02f); d[0] = (len(y) - .36f) * .75f; d[2] = 9; break; }
+    case 28: { V q = rz(p + V(0, .1f, 0), .08f); F r = h2(q.x, q.z); F b = len(V(r - .30f, q.y * .98f, 0)) - .50f; F low = len(V(q.x, q.y + .12f, q.z)) - .68f; b = smin(b, low, .2f); d[0] = b * .9f; d[1] = seg(q, V(0, .32f, 0), V(.08f, .80f, 0), .045f); V l = rz(q - V(.34f, .72f, .02f), -.45f); d[2] = max(len(V(l.x, fabsf(l.y) + .17f, l.z)) - .32f, fabsf(l.z - .15f * l.x * l.x) - .035f) * .8f; break; }
+    case 29: { V q = rx(ry(p, .45f), .12f); F x = fabsf(q.x); F o = smin(box(q - V(0, -.14f, 0), V(.62f, .62f, .19f), .13f), smax(h2(max(x - .38f, 0.f), q.y - .44f) - .36f, fabsf(q.z) - .19f, .12f), .06f); d[1] = o * .9f; F in = min(box(q - V(0, -.14f, .1f), V(.52f, .53f, .125f), .08f), smax(h2(max(x - .36f, 0.f), q.y - .42f) - .27f, fabsf(q.z - .1f) - .125f, .05f)); d[0] = in * .9f; break; }
+    case 30: { V q = rx(p + V(.12f, .05f, 0), .52f); F r = h2(q.x, q.z); F R = .50f + .20f * ss(-.7f, .5f, q.y); F o = smax(r - R, fabsf(q.y) - .56f, .1f) * .9f; F in = smax(r - (R - .075f), -(q.y + .46f), .1f) * .9f; F c = smax(o, -in, .05f); F h = h2(h2(q.x - .68f, (q.y - .06f) * .95f) - .25f, q.z) - .075f; c = min(c, max(h, -(r - R + .03f))); d[0] = c; d[1] = max(r - (R - .06f), fabsf(q.y - .33f) - .02f); d[2] = smax(cylY(q - V(0, -.62f, 0), .92f, .05f, .05f), -9.f, .01f); break; }
   }
 }
 static M mat(int k, V p) {
@@ -121,6 +126,11 @@ static M mat(int k, V p) {
     case 23: return L(0x2ED8A7, .08f);
     case 24: return k == 0 ? M{1, V(.10f, .06f, .02f), 0, 1.45f, true, 0} : M{0, hex(0xD8093A), .05f, 1.4f, false, 0};
     case 25: return k == 0 ? L(0xFBF7FF, .5f) : k == 1 ? L(0x6B3BF5, .12f) : L(0xFFFFFF, .12f);
+    case 26: { V q = ry(rx(p, .22f), .38f); return k == 0 ? L(0xFFD61F, .06f) : L(q.z > .2f && h2(q.x * .86f, q.y) < .68f ? 0xFFF6CF : 0xFFC400, .16f); }
+    case 27: return k == 0 ? L(0xFFA412, .04f) : L(0xFBF8FF, .08f);
+    case 28: return k == 0 ? L(0xE3182F, .06f) : k == 1 ? L(0x6B3A1E, .4f) : L(0x43B14B, .12f);
+    case 29: return k == 0 ? L(0xFFE0A3, .5f) : L(0xC0701F, .3f);
+    case 30: return k == 0 ? L(0xF7F3FF, .06f) : k == 1 ? L(0xC9691A, .03f) : L(0xBCA6FF, .08f);
   }
   return L(0xffffff);
 }
@@ -195,7 +205,7 @@ static V trace(V o, V d, R &r, F &clear, bool &hitAny) {
 int main(int c, char **v) {
   if (c < 7) return 1; scene = v[1]; int W = atoi(v[2]), H = atoi(v[3]), N = atoi(v[4]); par = atof(v[5]);
   sid = find(names.begin(), names.end(), scene) - names.begin(); if (sid == (int)names.size()) return 2;
-  static const int np[] = {1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,2,1,4,2,1,1,3,1,2,3}; nparts = np[sid];
+  static const int np[] = {1,1,1,1,1,1,1,1,1,1,1,1,2,1,1,1,2,1,4,2,1,1,3,1,2,3,2,3,3,2,3}; nparts = np[sid];
   F pitch = sid == 12 ? .20f : (sid == 13) ? 0 : .10f, dist = 9, fov = (sid == 12 ? .1235f : sid == 13 ? .108f : .114f);
   V cam = rx(V(0, 0, dist), -pitch); V fw = norm(cam * -1.f), rt = norm(cross(fw, V(0, 1, 0))), up = cross(rt, fw);
   vector<F> B(W * H * 4);

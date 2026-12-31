@@ -71,8 +71,8 @@ const APP_URL = 'https://lior-tray.vercel.app';
 
 // Tapping a supplement notification opens the app on that pill; the "לקחתי ✓"
 // button (Android/desktop Chrome) marks it straight away.
-function pillLinks(suppId) {
-  const id = encodeURIComponent(suppId);
+function pillLinks(suppId, half) {
+  const id = encodeURIComponent(half ? `${suppId}:${half}` : suppId);
   return {
     url: `${APP_URL}/?focus=${id}#today`,
     buttons: [{ id: 'take', text: 'לקחתי ✓', url: `${APP_URL}/?take=${id}#today` }]
@@ -278,22 +278,33 @@ module.exports = async function handler(req, res) {
     // -----------------------------------------------------------------------
     const overduePendingItems = [];
 
+    // The B12 is split: each half has its own time and is checked on its own.
+    const halves = dayObj.b12Halves || {};
+    const pillsDue = [];
     for (const s of supps) {
+      if (s.id !== 'supp_b12') { pillsDue.push(s); continue; }
+      if (!halves.morning) pillsDue.push({ ...s, half: 'morning', shortName: '½ B12 בוקר' });
+      if (!halves.noon) pillsDue.push({ ...s, half: 'noon', key: 'supp_b12_noon', shortName: '½ B12 צהריים', shortRule: 'עם ארוחת הצהריים', dueTimeStr: customSched.st_lunch || '14:00' });
+    }
+
+    for (const s of pillsDue) {
       if (checkedSupps[s.id]) continue;
 
       const targetMins = parseMinutes(s.dueTimeStr) + shiftMinutes;
       const targetStr = formatMinutes(targetMins);
       const diff = il.totalMinutes - targetMins;
-      const dueKey = `due_${s.id}`;
-      const missedKey = `missed_${s.id}`;
+      const dueKey = `due_${s.key || s.id}`;
+      const missedKey = `missed_${s.key || s.id}`;
 
-      if (diff >= -2 && diff <= 19 && !sentLog.sent[dueKey]) {
+      // The second B12 half rides on the D3 reminder of the same meal instead of a push of its own.
+      const withHalf = s.id === 'supp_d3' && !checkedSupps.supp_b12 && !halves.noon ? ' + ½ B12' : '';
+      if (diff >= -2 && diff <= 19 && s.half !== 'noon' && !sentLog.sent[dueKey]) {
         const pushRes = await sendOneSignalPush({
           appId,
           restKey,
-          title: `השעה ${targetStr} — זמן ל${s.shortName}`,
+          title: `השעה ${targetStr} — זמן ל${s.shortName}${withHalf}`,
           body: `היי ליאורי, הגיע הזמן לקחת ${s.shortName}${s.shortRule ? ' • ' + s.shortRule : ''}`,
-          ...pillLinks(s.id)
+          ...pillLinks(s.id, s.half)
         });
         if (pushRes.ok) {
           sentLog.sent[dueKey] = il.timeStr;
@@ -305,7 +316,7 @@ module.exports = async function handler(req, res) {
           restKey,
           title: `תזכורת עדינה: ${s.shortName} (${targetStr})`,
           body: `היי ליאורי, נראה שעדיין לא סומן ${s.shortName} של ${targetStr} — כדאי לקחת ולסמן עכשיו.`,
-          ...pillLinks(s.id)
+          ...pillLinks(s.id, s.half)
         });
         if (pushRes.ok) {
           sentLog.sent[missedKey] = il.timeStr;
