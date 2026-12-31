@@ -322,7 +322,7 @@ html body.lt .tray-card.hero-command-bg { position: relative; overflow: visible 
 
 /* Water */
 .bd-water { background: var(--t-water); }
-.bd-glass { position: absolute !important; left: 0; bottom: 6px; height: 172px; aspect-ratio: 240 / 312; background: url(/img/3d/glass.webp) 0 0 / 2100% 100% no-repeat; filter: drop-shadow(0 12px 9px var(--bd-drop)); }
+.bd-glass { position: absolute !important; left: 0; bottom: 6px; height: 172px; aspect-ratio: 336 / 436; background: url(/img/3d/glass.webp) 0 0 / 2100% 100% no-repeat; filter: drop-shadow(0 12px 9px var(--bd-drop)); }
 @media (min-width: 900px) { .bd-glass { height: 236px; left: 12px; } }
 @media (max-width: 374px) { .bd-glass { height: 148px; left: -4px; } }
 .bd-step span { box-shadow: 0 4px 0 var(--bd-cta-lip); }
@@ -504,3 +504,28 @@ body.lt .home-seg-btn:not(.active) { color: var(--bd-ink); }
 .home-seg-btn[aria-expanded=true]::after { transform: rotate(-135deg); }
 .home-seg-bar { scroll-margin-top: 76px; }
 #whatsappQuickTemplates button { min-height: 44px; }
+
+/* ---------- Utilities the markup uses that were never defined ---------- */
+.col-span-full { grid-column: 1 / -1; }
+.mb-2\.5 { margin-bottom: .625rem; } .mt-2\.5 { margin-top: .625rem; } .pt-2\.5 { padding-top: .625rem; } .pr-0\.5 { padding-right: .125rem; }
+.pt-4 { padding-top: 1rem; } .py-4 { padding-block: 1rem; } .py-3\.5 { padding-block: .875rem; }
+.opacity-70 { opacity: .7; } .opacity-75 { opacity: .75; } .text-start { text-align: start; }
+.max-h-\[320px\] { max-height: 320px; } .max-h-\[90dvh\] { max-height: 90dvh; } .min-h-\[1\.5em\] { min-height: 1.5em; } .min-w-\[180px\] { min-width: 180px; }
+.w-\[17px\] { width: 17px; } .h-\[17px\] { height: 17px; } .w-\[18px\] { width: 18px; } .h-\[18px\] { height: 18px; }
+.bg-black\/55 { background-color: rgba(0, 0, 0, .55); } .z-\[125\] { z-index: 125; }
+@media (min-width: 640px) { .sm\:col-span-2 { grid-column: span 2; } .sm\:rounded-2xl { border-radius: 1rem; } .sm\:text-\[13px\] { font-size: 13px; } .sm\:w-5 { width: 1.25rem; } .sm\:h-5 { height: 1.25rem; } }
+@media (min-width: 1024px) { .lg\:col-span-12 { grid-column: 1 / -1; } .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Sharper type: calmer weights, bigger small print ---------- */
+body.lt { --fs-2xs: 13px; --fs-xs: 14px; --fs-sm: 15px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+body.lt .font-black { font-weight: 700; }
+body.lt .font-extrabold, body.lt .font-bold { font-weight: 600; }
+body.lt .text-\[11px\] { font-size: 13.5px !important; }
+.bd-key small { font-variant-numeric: tabular-nums; }
+@media (max-width: 899px) { .bd-key:nth-child(1):nth-last-child(3) small span, .bd-key:nth-child(1):nth-last-child(3) ~ .bd-key small span { display: none; } }
+@media (min-width: 900px) { .bd-slope { max-width: 480px; margin-inline: auto; } }
+
+/* ---------- Wide screens: water, day and coffee sit beside the list, nothing is stretched tall ---------- */
+@media (min-width: 900px) { .bd-tray { grid-row: span 2; } .bd-mood { grid-column: 1 / -1; } }
+@media (min-width: 900px) { .bd-tray { display: flex; flex-direction: column; } .bd-tray .bd-rows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; } .bd-tray .bd-row[hidden] { display: none; } }
+#labsTrajectorySvg { display: block; max-width: 560px; margin-inline: auto; }

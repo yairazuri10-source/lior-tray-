@@ -15,7 +15,7 @@
   /* A glossy 3D tube that fills to pct (js/motion.js animates it, css/board.css draws it). */
   function ring3d(pct, color) { return window.LTBoard ? window.LTBoard.ring(pct, color) : ''; }
   function art3d(key, cls) {
-    return '<img class="o3 ' + (cls || '') + '" src="/img/3d/' + (ART_BY_ID[key] || (/^supp_|^st_/.test(key) ? 'b12' : key)) + '.webp" alt="" width="384" height="384" decoding="async">';
+    return window.LTBoard.art(ART_BY_ID[key] || (/^supp_|^st_/.test(key) ? 'b12' : key), 'o3 ' + (cls || ''));
   }
   function ltIcon(name) {
     var d = LT_ICON_PATHS[name];
@@ -442,9 +442,9 @@
   /* ======================================================================
      2. ISRAEL TIMEZONE & REAL CALENDAR STREAK HELPERS
      ====================================================================== */
-  function getIsraelTimeInfo() {
+  function getIsraelTimeInfo(at) {
     try {
-      var now = new Date();
+      var now = at || new Date();
       var ilStr = now.toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' });
       var d = new Date(ilStr);
       var hours = d.getHours();
@@ -549,6 +549,43 @@
     };
   }
 
+  /* Tracking started over at this moment: everything marked before it was a trial run, not a real record.
+     Settings, hours, blood tests, chat and the shopping list are kept. The settings screen can start over again later. */
+  var TRACKING_START = Date.parse('2026-12-31T15:10:00Z');
+  function restartTracking(st, at) {
+    if ((st.trackingResetAt || 0) >= at) return false;
+    var stamps = st.editStamps || {}, inv = st.pillInventory || {}, day0 = getIsraelTimeInfo(new Date(at)).dateKey;
+    function kept(path) { return (stamps[JSON.stringify(path)] || 0) > at; }
+    function returnPill(id) { if (typeof inv[id] === 'number') inv[id]++; }
+    Object.keys(st.days || {}).forEach(function (i) {
+      var d = st.days[i];
+      if (!d) return;
+      var k = d.dateKey, fresh = createEmptyDay(k);
+      ['checkedSupplements', 'checkedMeals', 'b12Halves'].forEach(function (f) {
+        Object.keys(d[f] || {}).forEach(function (x) {
+          if (kept(['day', k, f, x])) fresh[f][x] = d[f][x];
+          else if (f === 'checkedSupplements' && d[f][x]) returnPill(x);
+        });
+      });
+      ['ironTakenAtMs', 'lastMealCheckedAtMs', 'irregularMode', 'waterCount', 'mood', 'symptomTags'].forEach(function (f) { if (kept(['day', k, f])) fresh[f] = d[f]; });
+      st.days[i] = fresh;
+    });
+    Object.keys(st.history || {}).forEach(function (k) {
+      if (k >= day0) return;
+      (st.history[k].checked || []).forEach(returnPill);
+      delete st.history[k];
+    });
+    Object.keys(st.completedDates || {}).forEach(function (k) { if (!kept(['map', 'completedDates', k])) delete st.completedDates[k]; });
+    if (!kept(['top', 'bestStreak'])) st.bestStreak = 0;
+    if (!kept(['top', 'favoriteRecipes'])) st.favoriteRecipes = [];
+    Object.keys(stamps).forEach(function (p) {
+      var a = JSON.parse(p);
+      if (stamps[p] <= at && (a[0] === 'day' || a[1] === 'history' || a[1] === 'completedDates' || a[1] === 'pillInventory' || a[1] === 'bestStreak' || a[1] === 'favoriteRecipes')) delete stamps[p];
+    });
+    st.trackingResetAt = at;
+    return true;
+  }
+
   function buildDefaultState() {
     var il = getIsraelTimeInfo();
     var days = {};
@@ -569,7 +606,8 @@
       shoppingCatFilter: 'all',
       supermarketMode: false,
       recipesSubTab: 'recipes',
-      favoriteRecipes: ['rec_1', 'rec_5', 'rec_9'],
+      favoriteRecipes: [],
+      trackingResetAt: TRACKING_START,
       expandedRecipeIds: [],
       recipeFilter: 'all',
       recipeSearch: '',
@@ -635,6 +673,7 @@
     } catch (e) {
       state = buildDefaultState();
     }
+    if (restartTracking(state, TRACKING_START)) { saveLocalUiOnly(); window.__trackingRestarted = true; }
     resetEditTracking();
     if (rolloverWeekDays()) { resetEditTracking(); saveLocalUiOnly(); }
   }
@@ -805,6 +844,10 @@
     return n;
   }
   function mergeStates(local, remote, stampedOnly) {
+    // If one side started tracking over, the other side drops what it recorded before that moment.
+    var since = Math.max(local.trackingResetAt || 0, remote.trackingResetAt || 0);
+    local = JSON.parse(JSON.stringify(local)); remote = JSON.parse(JSON.stringify(remote));
+    restartTracking(local, since); restartTracking(remote, since);
     var out = JSON.parse(JSON.stringify(remote));
     var L = facts(local), R = facts(remote), lt = local.editStamps || {}, rt = remote.editStamps || {};
     out.days = out.days || {};
@@ -1182,7 +1225,7 @@
     var foodEl = document.getElementById('heroCurrentMealQuickFood');
     if (badgeEl) badgeEl.textContent = 'התחנה עכשיו • ' + curSt.time;
     var heroArt = document.getElementById('heroArt');
-    if (heroArt && heroArt.getAttribute('data-st') !== curSt.slotKey) { heroArt.setAttribute('data-st', curSt.slotKey); heroArt.innerHTML = art3d(curSt.slotKey); }
+    if (heroArt && heroArt.getAttribute('data-st') !== curSt.slotKey) { heroArt.setAttribute('data-st', curSt.slotKey); heroArt.innerHTML = art3d(curSt.slotKey, 'o3-hero'); }
     if (titleEl) titleEl.textContent = curSt.title.replace(/^\d\d:\d\d\s*•\s*/, '');
     if (foodEl) foodEl.textContent = curSt.quickFood;
 
@@ -1401,7 +1444,7 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'missed-v2-item is-meal';
-      btn.innerHTML = '<img class="o3 o3-md" src="/img/3d/' + window.LTBoard.FOOD[st.slotKey] + '.webp" alt="" width="384" height="384"><span class="mi-time">' + st.time + '</span><span class="mi-name">' + FOOD_NAMES[st.slotKey] + '</span><span class="mi-act">אכלתי ✓</span>';
+      btn.innerHTML = art3d(window.LTBoard.FOOD[st.slotKey], 'o3-md') + '<span class="mi-time">' + st.time + '</span><span class="mi-name">' + FOOD_NAMES[st.slotKey] + '</span><span class="mi-act">אכלתי ✓</span>';
       btn.onclick = function () { tapItem({ kind: 'meal', id: st.slotKey }); };
       listBox.appendChild(btn);
     });
@@ -1563,6 +1606,15 @@
 
   /* One row per station: the pill and the food that go with it, side by side.
      Supplements that belong to no station (added in the vitamin editor) get a row of their own. */
+  // The real time of the tap, on the day itself. A mark added on a later day shows no time.
+  function markedAt(dObj, it) {
+    var f = it.kind === 'half' ? 'b12Halves' : it.kind === 'meal' ? 'checkedMeals' : 'checkedSupplements';
+    var t = (state.editStamps || {})[JSON.stringify(['day', dObj.dateKey, f, it.id])];
+    if (!t || !isMarked(dObj, it)) return '';
+    var when = getIsraelTimeInfo(new Date(t));
+    return when.dateKey === dObj.dateKey ? when.timeStr : '';
+  }
+
   function boardRows(dObj, il) {
     var info = getMissedItemsForSelectedDay(), isToday = state.selectedDayIndex === il.dayIndex;
     var live = getActiveStationByTime(il.totalMinutes).currentStation.slotKey, covered = {};
@@ -1571,7 +1623,7 @@
       if (it.kind !== 'meal') covered[it.kind === 'half' ? 'supp_b12' : it.id] = true;
       var missed = it.kind === 'meal' ? info.missedMeals.some(function (m) { return m.slotKey === it.id; })
         : info.missedSupps.some(function (m) { return it.kind === 'half' ? m.half === it.id : m.id === it.id; });
-      return { kind: it.kind, id: it.id, name: itemShort(it).replace(/^(½ B12).*/, '$1'), full: itemName(it), done: isMarked(dObj, it), missed: missed };
+      return { kind: it.kind, id: it.id, at: markedAt(dObj, it), name: itemShort(it).replace(/^(½ B12).*/, '$1'), full: itemName(it), done: isMarked(dObj, it), missed: missed };
     }
     var rows = stationsTemplate.map(function (st) {
       return { time: minutesToTimeStr(parseTimeToMinutes(st.time, 420) + shift), now: isToday && st.slotKey === live, items: stationPills(st).map(function (it) { return item(it); }).concat([item({ kind: 'meal', id: st.slotKey })]) };
@@ -2625,9 +2677,9 @@
 
       var dotsSvg = pts.map(function (p) {
         var py = mapY(p.val);
-        return '<circle cx="' + p.x + '" cy="' + py + '" r="6" fill="' + selected.color + '" stroke="var(--bg-card)" stroke-width="2.5" />' +
-          '<text x="' + p.x + '" y="' + (py - 12) + '" text-anchor="middle" style="direction:ltr" fill="var(--text-main)" font-size="12" font-weight="800">' + p.val + '</text>' +
-          '<text x="' + p.x + '" y="212" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="700">' + p.label + '</text>';
+        return '<image href="/img/3d/bead.webp" x="' + (p.x - 11) + '" y="' + (py - 11) + '" width="22" height="22" />' +
+          '<text x="' + p.x + '" y="' + (py - 17) + '" text-anchor="middle" style="direction:ltr" fill="var(--text-main)" font-size="21" font-weight="600">' + p.val + '</text>' +
+          '<text x="' + p.x + '" y="217" text-anchor="middle" fill="var(--text-muted)" font-size="21" font-weight="500">' + p.label.replace(/ \(.*/, '') + '</text>';
       }).join('');
 
       trajSvg.innerHTML =
@@ -2641,9 +2693,10 @@
         '<line x1="45" y1="128" x2="530" y2="128" stroke="var(--border-subtle)" stroke-width="1" />' +
         '<line x1="45" y1="190" x2="530" y2="190" stroke="var(--border-strong)" stroke-width="1" />' +
         '<line x1="45" y1="' + optY + '" x2="530" y2="' + optY + '" stroke="' + targetColor + '" stroke-dasharray="6 5" stroke-width="1.6" stroke-opacity="0.85" />' +
-        '<text x="50" y="' + Math.max(18, optY - 8) + '" text-anchor="start" style="direction:ltr" fill="' + targetColor + '" font-size="11" font-weight="800">(' + optV + '+) קו היעד האופטימלי</text>' +
+        '<text x="50" y="' + Math.max(18, optY - 8) + '" text-anchor="start" style="direction:ltr" fill="' + targetColor + '" font-size="21" font-weight="600">יעד ' + optV + '</text>' +
         '<path d="' + areaD + '" fill="url(#trajGrad)" />' +
-        '<path d="' + pathD + '" fill="none" stroke="' + selected.color + '" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />' +
+        '<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="' + pathD + '" stroke="#1b0a5c" stroke-opacity=".22" stroke-width="11" transform="translate(0 6)" />' +
+        '<path d="' + pathD + '" stroke="' + selected.color + '" stroke-width="11" /><path d="' + pathD + '" stroke="#fff" stroke-opacity=".5" stroke-width="3" transform="translate(0 -2.5)" /></g>' +
         dotsSvg;
     }
 
@@ -6914,7 +6967,7 @@ var BIOMARKERS = [
             if (imported && imported.days && imported.labCurrentValues) {
               if (!window.confirm('שחזור הגיבוי יחליף את כל הנתונים הנוכחיים במכשיר ובענן. להמשיך?')) { importInp.value = ''; return; }
               sanitizeDeep(imported);
-              state = Object.assign(buildDefaultState(), imported);
+              state = Object.assign(buildDefaultState(), imported, { trackingResetAt: Math.max(TRACKING_START, state.trackingResetAt || 0) });
               rolloverWeekDays();
               state.selectedDayIndex = getIsraelTimeInfo().dayIndex;
               scheduleDraft = Object.assign({}, DEFAULT_CUSTOM_SCHEDULE, state.customSchedule || {});
@@ -6932,6 +6985,17 @@ var BIOMARKERS = [
           importInp.value = '';
         };
         reader.readAsText(file);
+      };
+    }
+
+    var restartBtn = document.getElementById('restartTrackingBtn');
+    if (restartBtn) {
+      restartBtn.onclick = function () {
+        if (!window.confirm('כל הסימונים, המים, מצב הרוח, ההיסטוריה והרצף יימחקו בכל המכשירים. השעות, בדיקות הדם והקניות נשארות. להתחיל מחדש?')) return;
+        restartTracking(state, Date.now());
+        saveState();
+        renderAll();
+        showToast('המעקב התחיל מחדש ✓');
       };
     }
 
@@ -7874,6 +7938,7 @@ var BIOMARKERS = [
         write(AUX_KEY, auxOf(payload));
         if (updatedAt) write(TS_KEY, updatedAt);
         if (typeof window.__reloadStateFromStorageAndRender === 'function') window.__reloadStateFromStorageAndRender();
+        if (window.__trackingRestarted) { window.__trackingRestarted = false; setDirty(true); }
       } finally {
         isApplyingRemote = false;
       }
@@ -7980,6 +8045,7 @@ var BIOMARKERS = [
       });
     }
 
+    if (window.__trackingRestarted) { window.__trackingRestarted = false; setDirty(true); }
     // Pull on startup, when the app comes back to the foreground, and every 30 seconds while visible.
     setTimeout(function () { sync(false); }, 80);
     document.addEventListener('visibilitychange', function () {
