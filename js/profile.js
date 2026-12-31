@@ -419,9 +419,9 @@ window.LT_PROFILE = {
     { key: 'ferritin', name: 'פריטין (מאגרי ברזל)', short: 'פריטין', unit: 'ng/mL', optimal: 70, color: '#5B21B6', darkColor: '#F3EEFF', note: 'בסיס 15 — יעד אופטימלי 70+ לאנרגיה ומניעת עייפות' },
     { key: 'b12', name: 'ויטמין B12', short: 'B12', unit: 'pmol/L', optimal: 500, color: '#7C3AED', darkColor: '#F5B8FF', note: 'בסיס 256 pmol/L (כללית) — פיצול Jarrow ½+½' },
     { key: 'folate', name: 'חומצה פולית (Folate)', short: 'פולאט', unit: 'nmol/L', optimal: 25, color: '#9333EA', darkColor: '#B9C6FF', note: 'בסיס 10.4 nmol/L (כללית) — עובד בסינרגיה עם B12' },
-    { key: 'magnesium', name: 'מגנזיום (Magnesium)', short: 'מגנזיום', unit: 'mg/dL', optimal: 2.1, color: '#0284C7', darkColor: '#8FDDFF', note: 'בסיס 1.6 mg/dL — נתמך ממגנזיום גליצינאט לפני שינה' },
-    { key: 'tsh', name: 'בלוטת התריס (TSH)', short: 'TSH', unit: 'mIU/L', optimal: 2.0, color: '#0D9488', darkColor: '#7FF0D8', note: 'בסיס 3.12 mIU/L (כללית) — מעקב תקופתי' },
-    { key: 'iron', name: 'ברזל בדם (Iron)', short: 'ברזל', unit: 'µg/dL', optimal: 100, color: '#A855F7', darkColor: '#FFD3A3', note: 'נתמך מ-Thorne Iron עם ויטמין C' }
+    { key: 'magnesium', name: 'מגנזיום (Magnesium)', short: 'מגנזיום', unit: 'mg/dL', optimal: 2.1, color: '#0369A1', darkColor: '#8FDDFF', note: 'בסיס 1.6 mg/dL — נתמך ממגנזיום גליצינאט לפני שינה' },
+    { key: 'tsh', name: 'בלוטת התריס (TSH)', short: 'TSH', unit: 'mIU/L', optimal: 2.0, color: '#0F766E', darkColor: '#7FF0D8', note: 'בסיס 3.12 mIU/L (כללית) — מעקב תקופתי' },
+    { key: 'iron', name: 'ברזל בדם (Iron)', short: 'ברזל', unit: 'µg/dL', optimal: 100, color: '#B4460F', darkColor: '#FFD3A3', note: 'נתמך מ-Thorne Iron עם ויטמין C' }
   ],
 
   foodMatrix: [

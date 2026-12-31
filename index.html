@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="LIOR TRAY" />
-  <meta name="theme-color" content="#4A24D6" />
+  <meta name="theme-color" content="#F5F1FF" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -97,7 +97,15 @@
     });
   </script>
 </head>
-<body class="dark-theme day-scene">
+<body class="lt day-scene">
+  <script>
+    /* Pick day or night before the first paint, so a dark room never gets a white flash. */
+    (function () {
+      var s = null;
+      try { s = JSON.parse(localStorage.getItem('lior_tray_v9_clean_full')); } catch (e) { s = null; }
+      if (s && s.themeMode ? s.darkTheme : window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) document.body.className = 'lt dark-theme';
+    })();
+  </script>
   <!-- Confetti Layer -->
   <canvas id="confettiCanvas"></canvas>
 

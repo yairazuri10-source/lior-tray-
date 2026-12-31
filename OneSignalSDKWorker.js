@@ -10,7 +10,7 @@ try {
   // Offline on first install: push will attach on the next update.
 }
 
-const CACHE = 'lior-tray-shell-v10';
+const CACHE = 'lior-tray-shell-v11';
 const SHELL = [
   '/',
   '/index.html',
