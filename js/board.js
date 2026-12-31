@@ -10,7 +10,7 @@
   /* ---------- Objects rendered in 3D (tools/render3d.py) ---------- */
   var DEFS =
     '<svg width="0" height="0" class="bd-defs" aria-hidden="true"><defs>' +
-      '<linearGradient id="bdCurve" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="bdCurve" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--bd-area)" stop-opacity=".55"/><stop offset="1" style="stop-color:var(--bd-area)" stop-opacity="0"/></linearGradient>' +
     '</defs></svg>';
   var ART = { supp_iron: 'iron', supp_probiotic: 'probiotic', supp_d3: 'd3', supp_zinc: 'zinc', supp_magnesium: 'magnesium' };
   function art(name, cls) { return '<img class="' + cls + '" src="/img/3d/' + name + '.webp" alt="" width="384" height="384" decoding="async">'; }
@@ -65,13 +65,13 @@
     for (var i = 0; i < 48; i++) { var p = polar(i * 30, 60), q = polar(i * 30, i % 12 === 0 ? 55 : 58); ticks += 'M' + p.join(' ') + 'L' + q.join(' '); }
     var dots = d.stations.map(function (s) {
       var p = polar(s.min, 78);
-      return s.done ? '<image href="/img/3d/bead.webp" x="' + (p[0] - 8) + '" y="' + (p[1] - 8) + '" width="16" height="16"/>' : '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="5.5" fill="var(--bd-deep)" stroke="#fff" stroke-width="2"/>';
+      return s.done ? '<image href="/img/3d/bead.webp" x="' + (p[0] - 8) + '" y="' + (p[1] - 8) + '" width="16" height="16"/>' : '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="5.5" style="fill:var(--bd-chip);stroke:var(--bd-ring)" stroke-width="2"/>';
     }).join('');
     var now = polar(d.nowMin, 78);
     return '<div class="bd-clock"><i class="bd-bezel"></i><svg viewBox="0 0 200 200" aria-hidden="true">' +
-      '<path d="' + arc(d.sleep, d.wake, 78) + '" fill="none" stroke="#0a0140" stroke-opacity=".62" stroke-width="22" stroke-linecap="round"/>' +
-      '<path d="' + ticks + '" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/>' + dots +
-      '<circle class="bd-now" cx="' + now[0] + '" cy="' + now[1] + '" r="17" fill="#fff" fill-opacity=".4"/><image href="/img/3d/bead.webp" x="' + (now[0] - 14) + '" y="' + (now[1] - 14) + '" width="28" height="28"/></svg>' +
+      '<path d="' + arc(d.sleep, d.wake, 78) + '" fill="none" style="stroke:var(--bd-sleep)" stroke-width="22" stroke-linecap="round"/>' +
+      '<path d="' + ticks + '" style="stroke:var(--bd-ink)" stroke-opacity=".45" stroke-width="1.2"/>' + dots +
+      '<circle class="bd-now" cx="' + now[0] + '" cy="' + now[1] + '" r="17" style="fill:var(--bd-ring)" fill-opacity=".4"/><image href="/img/3d/bead.webp" x="' + (now[0] - 14) + '" y="' + (now[1] - 14) + '" width="28" height="28"/></svg>' +
       '<p><b class="num-time">' + hhmm(d.nowMin) + '</b><small>הבא ' + esc(d.next) + '</small></p></div>';
   }
 
@@ -83,8 +83,8 @@
     var line = 'M' + pts.join('L'), t = Math.max(0, Math.min(1, iron.progress || 0)), m = xy(t), live = iron.state === 'wait';
     var at = live ? m : iron.state === 'ok' ? [W, H - 8] : [0, 10];
     return '<div class="bd-slope' + (t < .22 && iron.state !== 'ok' ? ' is-top' : '') + '"><svg viewBox="-16 -8 352 112" aria-hidden="true"><path d="' + line + 'V' + H + 'H0z" fill="url(#bdCurve)"/>' +
-      '<path d="' + line + '" fill="none" stroke="#1b0570" stroke-opacity=".45" stroke-width="11" stroke-linecap="round" transform="translate(0 5)"/>' +
-      '<path d="' + line + '" fill="none" stroke="#B9A4FF" stroke-width="10" stroke-linecap="round"/><path d="' + line + '" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" transform="translate(0 -2)"/></svg>' +
+      '<path d="' + line + '" fill="none" style="stroke:var(--bd-line-sh)" stroke-width="11" stroke-linecap="round" transform="translate(0 5)"/>' +
+      '<path d="' + line + '" fill="none" style="stroke:var(--bd-line-2)" stroke-width="10" stroke-linecap="round"/><path d="' + line + '" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" transform="translate(0 -2)"/></svg>' +
       '<img src="/img/3d/iron.webp" alt="" width="384" height="384" style="left:' + ((+at[0] + 16) / 3.52).toFixed(1) + '%;top:' + ((+at[1] + 8) / 1.12).toFixed(1) + '%"></div>';
   }
 

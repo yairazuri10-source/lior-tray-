@@ -1681,7 +1681,7 @@
       var card = document.createElement('div');
       var stateCls = isDone ? ' is-done' : (partialB12 ? ' is-partial' : (isMissed ? ' is-missed' : ''));
       card.className = 'pill-row' + stateCls;
-      var pillAccent = (s.darkAccentHex || '#A78BFA');
+      var pillAccent = ((state.darkTheme ? s.darkAccentHex : s.accentHex) || '#8B5CF6');
       card.style.setProperty('--pill-accent', pillAccent);
       var pillName = s.shortName.split(' (')[0];
 
@@ -1855,7 +1855,7 @@
         var el = document.createElement('div');
         el.className = 'tray-elevated p-4 sm:p-5 space-y-3 border ' + (taken ? 'border-[var(--border-accent)]' : 'border-[var(--border-subtle)]');
         el.style.borderRightWidth = '4px';
-        el.style.borderRightColor = (s.darkAccentHex || '#A78BFA');
+        el.style.borderRightColor = ((state.darkTheme ? s.darkAccentHex : s.accentHex) || '#8B5CF6');
         el.innerHTML =
           '<div class="flex items-center justify-between gap-2">' +
             '<div class="flex items-center gap-3 min-w-0">' +
@@ -2544,7 +2544,7 @@
   function getEnrichedLabMetrics() {
     return defaultLabMetrics.map(function (m) {
       var cur = state.labCurrentValues[m.key] !== undefined ? state.labCurrentValues[m.key] : 0;
-      var activeColor = m.darkColor || m.color;
+      var activeColor = state.darkTheme ? m.darkColor || m.color : m.color;
       return Object.assign({}, m, { current: cur, color: activeColor });
     });
   }
@@ -2715,7 +2715,7 @@
     if (trajSvg) {
       var pathD = pts.map(function (p, i) { return (i === 0 ? 'M ' : 'L ') + p.x + ' ' + mapY(p.val); }).join(' ');
       var areaD = pathD + ' L 505 190 L 65 190 Z';
-      var targetColor = '#E4DCFF';
+      var targetColor = state.darkTheme ? '#E4DCFF' : '#5B21B6';
 
       var dotsSvg = pts.map(function (p) {
         var py = mapY(p.val);
@@ -2745,7 +2745,7 @@
       trajRow.innerHTML = pts.map(function (p, idx) {
         return '<div class="tray-elevated p-2.5 text-center">' +
           '<div class="text-[10px] font-bold text-[var(--text-muted)]">' + p.label + '</div>' +
-          '<div class="text-sm font-black mt-0.5 tabular-nums" style="color:' + (idx === 3 ? ('#E4DCFF') : selected.color) + '">' + p.val + ' ' + selected.unit + '</div>' +
+          '<div class="text-sm font-black mt-0.5 tabular-nums" style="color:' + (idx === 3 ? targetColor : selected.color) + '">' + p.val + ' ' + selected.unit + '</div>' +
         '</div>';
       }).join('');
     }
@@ -4731,11 +4731,11 @@
 
   function applyThemeAndSoundIcons() {
     if (!state.themeMode && systemDarkQuery) state.darkTheme = systemDarkQuery.matches;
-    // Both scenes put light ink on a violet surface, so they share the dark rules; day-scene brightens them.
-    document.body.classList.add('dark-theme');
+    // body.lt carries the look; these two classes only choose its colours.
+    document.body.classList.toggle('dark-theme', !!state.darkTheme);
     document.body.classList.toggle('day-scene', !state.darkTheme);
     var metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', state.darkTheme ? '#0D0630' : '#4A24D6');
+    if (metaTheme) metaTheme.setAttribute('content', state.darkTheme ? '#1B1245' : '#F5F1FF');
     var thBtn = document.getElementById('themeToggleBtn');
     var snBtn = document.getElementById('soundToggleBtn');
     if (thBtn) {
